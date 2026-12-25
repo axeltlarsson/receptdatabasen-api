@@ -335,7 +335,16 @@ update msg model =
         LoadedRecipes (Err error) ->
             case error of
                 Api.Unauthorized ->
-                    ( model, Route.pushUrl (Session.navKey (toSession model)) (Route.Login Nothing) )
+                    ( model
+                    , Route.Login
+                        (if model.query == "" then
+                            Nothing
+
+                         else
+                            Just (Route.RecipeList (Just model.query))
+                        )
+                        |> Route.pushUrl (Session.navKey (toSession model))
+                    )
 
                 _ ->
                     ( { model | recipes = Failed error }, Cmd.none )

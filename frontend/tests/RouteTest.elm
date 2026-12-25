@@ -72,7 +72,8 @@ all =
                         , "100% choklad? #1 + grädde"
                         ]
                             |> List.map Recipe.Slug.Slug
-                            |> List.concatMap (\slug -> [ Route.Recipe slug, Route.EditRecipe slug, Route.Login (Just slug) ])
+                            |> List.concatMap (\slug -> [ Route.Recipe slug, Route.EditRecipe slug, Route.RecipeList (Just (Recipe.Slug.toString slug)) ])
+                            |> List.concatMap (\route -> [ route, Route.Login (Just route) ])
 
                     thereAndBack route =
                         Url.fromString ("https://recept.example" ++ Route.toString route)

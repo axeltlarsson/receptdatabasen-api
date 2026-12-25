@@ -16,8 +16,7 @@ import Json.Decode as Decode exposing (field, int, string)
 import Json.Encode as Encode
 import Palette
 import Passkey
-import Recipe.Slug exposing (Slug(..))
-import Route
+import Route exposing (Route)
 import Session exposing (Session)
 import String.Verify
 import Url.Builder
@@ -30,7 +29,7 @@ import Verify
 
 type alias Model =
     { session : Session
-    , redirect : Maybe Slug
+    , redirect : Maybe Route
     , status : Status
     , problem : Maybe ServerError
     , passkeyAuthentication : PasskeyAuthentication
@@ -74,10 +73,10 @@ type alias LoginForm =
     }
 
 
-init : Session -> Maybe Slug -> ( Model, Cmd Msg )
-init session maybeSlug =
+init : Session -> Maybe Route -> ( Model, Cmd Msg )
+init session redirect =
     ( { session = session
-      , redirect = maybeSlug
+      , redirect = redirect
       , status = FillingForm initialForm
       , problem = Nothing
       , passkeyAuthentication = AuthBeginLoading
@@ -344,14 +343,8 @@ update msg ({ session, status } as model) =
                     ( { model | passkeyAuthentication = AuthBeginFailed err }, Cmd.none )
 
                 LoadedAuthenticationComplete (Ok response) ->
-                    let
-                        route =
-                            model.redirect
-                                |> Maybe.map Route.Recipe
-                                |> Maybe.withDefault (Route.RecipeList Nothing)
-                    in
                     ( { model | passkeyAuthentication = AuthCompleteLoaded response }
-                    , Route.replaceUrl (Session.navKey session) route
+                    , Route.replaceUrl (Session.navKey session) (Maybe.withDefault (Route.RecipeList Nothing) model.redirect)
                     )
 
                 LoadedAuthenticationComplete (Err err) ->
@@ -364,19 +357,13 @@ update msg ({ session, status } as model) =
         SubmittingForm form ->
             case msg of
                 CompletedLogin (Ok _) ->
-                    let
-                        route =
-                            model.redirect
-                                |> Maybe.map Route.Recipe
-                                |> Maybe.withDefault (Route.RecipeList Nothing)
-                    in
                     ( { model
                         | status = FillingForm { form | invalidCredentials = False }
                         , problem = Nothing
                       }
                     , Cmd.batch
                         [ Passkey.sendAbortCMAMsg
-                        , Route.replaceUrl (Session.navKey session) route
+                        , Route.replaceUrl (Session.navKey session) (Maybe.withDefault (Route.RecipeList Nothing) model.redirect)
                         ]
                     )
 
