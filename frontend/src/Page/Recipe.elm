@@ -28,6 +28,7 @@ import Element.Border as Border
 import Element.Events as Events
 import Element.Font as Font
 import Element.Input as Input
+import Element.Keyed
 import Element.Lazy exposing (lazy2, lazy4, lazy5)
 import Element.Region as Region
 import FeatherIcons
@@ -347,6 +348,7 @@ viewInstructions instructions checkboxStatus isScaled portions =
           else
             Element.none
         , paragraph [] [ viewMarkdown 1 True instructions checkboxStatus ]
+        , el [ animated "all-ticked rise", Font.size Palette.medium, Font.color Palette.action ] (text "Smaklig måltid! 🍽️")
         , if Dict.values checkboxStatus |> List.any identity then
             Input.button [ Font.light, Font.underline, paddingXY 0 10 ]
                 { onPress = Just ClickedUntickAll, label = text "Avmarkera alla" }
@@ -387,7 +389,7 @@ viewAddToShoppingList listanExportStatus =
 
         ExportedList name ->
             row
-                (spacing 10 :: Palette.button Palette.action)
+                (animated "rise" :: spacing 10 :: Palette.button Palette.action)
                 [ wrapIcon FeatherIcons.check, row [] [ text "Tillagd i listan ", el [ Font.italic ] (text name), text " ✨" ] ]
 
         ExportFailed err ->
@@ -398,6 +400,13 @@ wrapIcon : FeatherIcons.Icon -> Element msg
 wrapIcon icon =
     el [ Element.centerX ]
         (icon |> FeatherIcons.withSize 26 |> FeatherIcons.withStrokeWidth 1 |> FeatherIcons.toHtml [] |> Element.html)
+
+
+{-| With a class from motion.css
+-}
+animated : String -> Element.Attribute msg
+animated =
+    Html.Attributes.class >> Element.htmlAttribute
 
 
 viewPortions : Int -> Int -> Element Msg
@@ -421,6 +430,7 @@ viewPortions scaledPortions portions =
             if portions /= scaledPortions then
                 [ Font.underline
                 , Font.bold
+                , animated "pop"
                 ]
 
             else
@@ -429,7 +439,9 @@ viewPortions scaledPortions portions =
     row [ Element.moveLeft 9 ]
         [ decrementButton
         , row [ Events.onClick ResetPortions, Element.pointer, Element.centerX, width (Element.px 115) ]
-            [ el (List.append [ Element.centerX ] scaledAttrs) <| text (portionsText scaledPortions)
+            [ -- a new element for each number, so that it's animated
+              Element.Keyed.el [ Element.centerX ]
+                ( String.fromInt scaledPortions, el scaledAttrs (text (portionsText scaledPortions)) )
             ]
         , incrementButton
         ]

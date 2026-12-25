@@ -1,9 +1,9 @@
 #hourglass-loader {
   --duration: 3s;
   --colour: #111;
-  --delay: 2s;
+  --delay: 0.5s;
 
-  animation: hourglass-loader var(--duration) var(--delay) cubic-bezier(.8,0,.2,1) infinite;
+  animation: hourglass-loader var(--duration) var(--delay) cubic-bezier(.8,0,.2,1) infinite, fadein 0.3s var(--delay) backwards;
   height: 40px;
   width: 41px;
   position: absolute;
@@ -15,7 +15,7 @@
   100% { transform: rotate(180deg); }
 }
 #hourglass-top {
-  animation: hourglass-top var(--duration) var(--delay) linear infinite, fadein calc(var(--delay) + 1s);
+  animation: hourglass-top var(--duration) var(--delay) linear infinite;
   border-top: 20px solid var(--colour);
   border-right: 20px solid transparent;
   border-left: 20px solid transparent;
@@ -57,6 +57,4 @@
 }
 @keyframes fadein {
     from { opacity: 0; }
-    50% { opacity: 0; }
-    to   { opacity: 1; }
 }
