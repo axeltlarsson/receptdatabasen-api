@@ -274,7 +274,7 @@ update msg ({ status } as model) =
                 Api.Unauthorized ->
                     let
                         route =
-                            Route.Login (Just slug)
+                            Route.Login (Just (Route.EditRecipe slug))
                     in
                     ( { model | status = LoadingFailed slug }, Route.pushUrl (Session.navKey (toSession model)) route )
 
@@ -288,7 +288,7 @@ update msg ({ status } as model) =
             )
 
         CompletedCreate (Err Api.Unauthorized) ->
-            ( model, Route.pushUrl (Session.navKey (toSession model)) (Route.Login Nothing) )
+            ( model, Route.pushUrl (Session.navKey (toSession model)) (Route.Login (Just Route.NewRecipe)) )
 
         CompletedCreate (Err error) ->
             ( { model | status = savingError error model.status }

@@ -445,7 +445,7 @@ update msg model =
         handleError err updates =
             case err of
                 Api.Unauthorized ->
-                    ( model, Route.pushUrl (Session.navKey (toSession model)) (Route.Login Nothing) )
+                    ( model, Route.pushUrl (Session.navKey (toSession model)) (Route.Login (Just Route.MyProfile)) )
 
                 _ ->
                     updates
