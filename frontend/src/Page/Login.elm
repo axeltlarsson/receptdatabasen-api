@@ -341,7 +341,7 @@ update msg ({ session, status } as model) =
                     ( model, Passkey.sendGetPasskeyConditionalMsg options )
 
                 LoadedAuthenticationBegin (Err err) ->
-                    ( { model | passkeyAuthentication = AuthBeginFailed err }, Passkey.passkeyAuthenticationBegin Nothing LoadedAuthenticationBegin )
+                    ( { model | passkeyAuthentication = AuthBeginFailed err }, Cmd.none )
 
                 LoadedAuthenticationComplete (Ok response) ->
                     let
