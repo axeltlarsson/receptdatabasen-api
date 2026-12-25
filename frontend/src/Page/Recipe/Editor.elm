@@ -2,7 +2,7 @@ port module Page.Recipe.Editor exposing (Model, Msg, initEdit, initNew, subscrip
 
 import Api exposing (ServerError)
 import Browser.Dom as Dom
-import Element exposing (Element, centerX, column, el, fill, text, width)
+import Element exposing (Element, column, el, fill, padding, text, width)
 import Http
 import Json.Decode as Decode
 import Json.Encode as Encode
@@ -101,7 +101,7 @@ view model =
             column [ width fill ]
                 (List.append
                     [ Element.map FormMsg children ]
-                    [ el [ centerX ]
+                    [ el [ width fill, padding 10 ]
                         (prob
                             |> (Maybe.map (Api.viewServerError "Något gick fel när receptet skulle sparas!")
                                     >> Maybe.withDefault Element.none
