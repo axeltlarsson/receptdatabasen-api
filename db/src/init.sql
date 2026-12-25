@@ -66,8 +66,11 @@ select settings.set('image_server_secret', :quoted_image_server_secret);
 \echo # Loading privileges
 \ir :db_dir/authorization/privileges.sql
 
+\set development `echo ${DEVELOPMENT:-0}`
+\if :development
 \echo # Loading sample data
 \ir :db_dir/sample_data/data.sql
+\endif
 
 
 -- Deploy app:schema_cache_refresh_trigger to pg

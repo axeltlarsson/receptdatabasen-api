@@ -65,7 +65,7 @@
             runtimeInputs = [
               pkgs.docker
               pkgs.docker-compose
-              pkgs.postgresql_17
+              pkgs.postgresql_19
             ];
             text = pkgs.lib.strings.fileContents ./scripts/import_prod_db.sh;
           };
@@ -94,14 +94,9 @@
             runtimeInputs = [
               pkgs.fswatch
               pkgs.jq
-              pkgs.postgresql_17
+              pkgs.postgresql_19
             ];
             text = pkgs.lib.strings.fileContents ./scripts/hot-reload.sh;
-          };
-
-          vm-config = import ./nix/vm-configuration.nix {
-            inherit system nixpkgs;
-            module = self.nixosModules.default;
           };
 
           frontend-dev-shell = pkgs.callPackage ./frontend/shell.nix { };
@@ -115,12 +110,13 @@
           ci = pkgs.writeShellApplication {
             name = "ci";
             runtimeInputs = [
+              nixfmt
               pkgs.ruff
             ];
             text = ''
-              ruff format --check --diff tests
-              ruff check tests
-              nix fmt -- --check flake.nix && echo "flake.nix is formatted correctly"
+              ruff format --check --diff tests nix
+              ruff check tests nix/fake_listan.py
+              nixfmt --check flake.nix nix/*.nix
             '';
           };
 
@@ -160,17 +156,6 @@
             '';
           };
 
-          apps = {
-            nixos-vm = {
-              type = "app";
-              program = "${vm-config.run-vm}";
-            };
-            openresty-receptdb = {
-              type = "app";
-              program = "${lib.getExe openresty-package}";
-            };
-          };
-
           packages = {
             frontend-dist = frontend-dist;
             openresty-receptdb = openresty-package;
@@ -181,34 +166,40 @@
           formatter = nixfmt;
 
           checks.default = pkgs.testers.nixosTest {
-            name = "Integration test of the NixOS module";
-            nodes = {
-              server =
-                { modulesPath, ... }:
-                {
-                  imports = [ self.nixosModules.default ];
-
-                  config = {
-                    virtualisation = {
-                      # 2 GiB - the project needs a little bit more space
-                      diskSize = 3 * 1024;
-                    };
-
-                    services.receptdatabasen.enable = true;
-                    services.receptdatabasen.jwtSecret = "3ARDEfnJWEXlnJE0GRp5NRFUiLbuNZlF";
-                    services.receptdatabasen.cookieSessionSecret = "SkNUZkQNePjYlOfBbLM641wqzFhi0I7u";
-                  };
-                };
-              client =
-                { pkgs, ... }:
-                {
-                  config = {
-                    environment.defaultPackages = [ pkgs.curl ];
-                  };
-                };
+            name = "receptdatabasen";
+            nodes.server = {
+              imports = [ self.nixosModules.default ];
+              services.receptdatabasen = {
+                enable = true;
+                url = "http://localhost:1234";
+                listanUrl = "http://listan.test:9000/api";
+                environmentFile = pkgs.writeText "secrets" ''
+                  JWT_SECRET=3ARDEfnJWEXlnJE0GRp5NRFUiLbuNZlF
+                  COOKIE_SESSION_SECRET=SkNUZkQNePjYlOfBbLM641wqzFhi0I7u
+                  IMAGE_SERVER_SECRET=fQGUNzfLgA6l5wMazvRcDJ2IuauIMSiR
+                  LISTAN_JWT_SECRET=b6tWWsskVX6Id7LbqKWy6eHAiVumExzR
+                '';
+              };
+              # sample users, cookies without https, and passkeys from a fake device
+              systemd.services.receptdatabasen-db.environment = {
+                DEVELOPMENT = "1";
+                DISABLE_USER_VERIFICATION = lib.mkForce "1";
+                RP_ID = lib.mkForce "'localhost'";
+              };
+              systemd.services.receptdatabasen.environment.DEVELOPMENT = "1";
+              services.resolved.enable = true;
+              networking.hosts."127.0.0.1" = [ "listan.test" ];
+              systemd.services.listan = {
+                wantedBy = [ "multi-user.target" ];
+                script = "${pythonEnv}/bin/python3 ${./nix/fake_listan.py}";
+              };
+              virtualisation.memorySize = 2048;
             };
-
-            testScript = { nodes }: pkgs.lib.readFile ./nix/integration_test.py;
+            testScript = ''
+              passkeys = "${pythonEnv}/bin/pytest -p no:cacheprovider ${./tests/passkeys.py}"
+              photo = "${pkgs.nixos-icons}/share/icons/hicolor/512x512/apps/nix-snowflake.png"
+              ${builtins.readFile ./nix/integration_test.py}
+            '';
           };
 
           # run the ci script as a check
@@ -242,7 +233,7 @@
               };
 
               settings.processes = {
-                # since this is "dev" we use the dev versions - not the "production" built derivations like (${self'.apps.openresty-receptdb.program})
+                # since this is "dev" we use the dev versions
                 postgrest = {
                   command = "postgrest";
                   depends_on."db".condition = "process_healthy";
@@ -274,8 +265,13 @@
             };
 
         };
-      flake.nixosModules = {
-        default = import ./nix/module.nix;
-      };
+      flake.nixosModules.default =
+        { lib, pkgs, ... }:
+        {
+          imports = [ ./nix/module.nix ];
+          services.receptdatabasen.package =
+            lib.mkDefault
+              self.packages.${pkgs.stdenv.hostPlatform.system}.openresty-receptdb;
+        };
     };
 }

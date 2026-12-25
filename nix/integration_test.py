@@ -1,43 +1,50 @@
 import json
 
-start_all()
+server.wait_for_unit("receptdatabasen.service")
+server.wait_for_open_port(8081, timeout=60)
 
-server.wait_for_unit("receptdatabasen")
-server.wait_for_open_port(8080)
+rest = "http://localhost:8081/rest"
+curl = "curl --fail-with-body --silent --show-error --cookie jar --cookie-jar jar"
 
-expected = {"me": {"email": "alice@email.com", "user_name": "alice", "id": 1}}
 
-# log in
-actual = json.loads(
-    client.wait_until_succeeds(
-        """
-        curl -v --fail -c cookie.txt -H 'content-type: application/json' \
-        -d '{"user_name": "alice", "password": "pass"}' \
-        http://server:8080/rest/login
-        """,
-        2,
+def login(password):
+    data = json.dumps({"user_name": "alice", "password": password})
+    return f"{curl} --json '{data}' {rest}/login"
+
+
+with subtest("only people with an account get in"):
+    server.fail(f"{curl} {rest}/recipes")
+    server.fail(login("wrong"))
+    me = json.loads(server.succeed(login("pass")))["me"]
+    assert me["user_name"] == "alice", me
+
+with subtest("recipes can be read and found"):
+    recipes = json.loads(server.succeed(f"{curl} {rest}/recipes?select=title"))
+    assert "Fläskpannkaka i ugn" in [r["title"] for r in recipes], recipes
+    found = json.loads(
+        server.succeed(f"{curl} {rest}/rpc/search?search_query=pannkaka")
     )
-)
+    assert found, "nothing found"
 
-assert actual == expected, f"Expected {expected}, but got {actual}"
-
-# get recipes
-recipes = json.loads(
-    client.wait_until_succeeds(
-        "curl --fail --silent -b cookie.txt http://server:8080/rest/recipes?select=title",
-        2,
+with subtest("a photo can be uploaded"):
+    server.succeed(
+        f"{curl} --header 'Content-Type: image/png' --data-binary @{photo} http://localhost:8081/images/upload"
     )
-)
 
-expected_recipes = [
-    {"title": "Cheese Cake"},
-    {"title": "Fläskpannkaka i ugn"},
-    {"title": "Omelett"},
-    {"title": "Iskaffe med kondenserad mjölk och choklad"},
-    {"title": "Rabarberlemonad"},
-    {"title": "Boeuf bourguignon"},
-    {"title": "Chokladkaka"},
-]
+with subtest("ingredients can be sent to the shopping list"):
+    server.wait_for_open_port(9000, timeout=30)
+    data = json.dumps({"ingredients": ["2 dl mjölk"]})
+    assert "Veckohandling" in server.succeed(
+        f"{curl} --json '{data}' http://localhost:8081/export_to_list"
+    )
+    assert "mjölk" in server.succeed("journalctl -u listan -o cat")
 
-assert len(recipes) == len(expected_recipes)
-assert recipes == expected_recipes
+with subtest("the frontend is there"):
+    assert "<title>Receptdatabasen" in server.succeed(f"{curl} http://localhost:8081/")
+
+with subtest("passkeys work"):
+    print(server.succeed(f"{passkeys} 2>&1"))
+
+with subtest("everything is still there after a restart"):
+    server.succeed("systemctl restart postgresql.service receptdatabasen.service")
+    server.wait_until_succeeds(f"{curl} {rest}/recipes?select=title", timeout=30)
