@@ -1,7 +1,10 @@
-module Api exposing (ServerError(..), errorFromString, expectJsonWithBody, explain, viewServerError)
+module Api exposing (ServerError(..), errorFromString, expectJsonWithBody, explain, httpStatus, viewRetry, viewServerError)
 
-import Element exposing (Element, alignTop, column, el, fill, paragraph, row, spacing, text, width)
+import Element exposing (Element, alignTop, column, el, fill, padding, paragraph, row, spacing, text, width)
+import Element.Background as Background
+import Element.Border as Border
 import Element.Font as Font
+import Element.Input as Input
 import Element.Region as Region
 import FeatherIcons
 import Html.Attributes
@@ -92,6 +95,16 @@ type alias Body =
     String
 
 
+httpStatus : ServerError -> Maybe Int
+httpStatus error =
+    case error of
+        Error (OtherHttpError (Http.BadStatus code) _) ->
+            Just code
+
+        _ ->
+            Nothing
+
+
 {-| What went wrong, and the details for whoever has to fix it
 -}
 explain : ServerError -> ( String, String )
@@ -140,4 +153,13 @@ viewServerError prefix error =
                 ]
                 [ text (String.left 300 details) ]
             ]
+        ]
+
+
+viewRetry : String -> msg -> ServerError -> Element msg
+viewRetry prefix retry error =
+    column [ width fill, spacing 20, padding 10 ]
+        [ viewServerError prefix error
+        , Input.button [ Background.color Palette.green, Border.rounded 2, padding 10, Font.color Palette.white ]
+            { onPress = Just retry, label = text "Försök igen" }
         ]

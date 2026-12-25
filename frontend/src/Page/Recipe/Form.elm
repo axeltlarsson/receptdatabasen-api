@@ -1,4 +1,4 @@
-module Page.Recipe.Form exposing (Model, Msg(..), fromRecipe, init, portMsg, update, uploadProgressMsg, view)
+module Page.Recipe.Form exposing (Model, Msg(..), draftDecoder, encodeDraft, fromRecipe, init, portMsg, subscriptions, update, view)
 
 import Api
 import Dict exposing (Dict)
@@ -84,8 +84,7 @@ type alias UploadProgress =
 
 
 type alias ImageUrl =
-    -- url1600 is only available in cases we fetch the Recipe from the server as in editing an existing one
-    -- but is not available when uploading a new image - we just get the url back then (which is all we actually need though)
+    -- url1600 comes from the server with the recipe, so a new image doesn't have it until the recipe is saved
     { url : String, maybeUrl1600 : Maybe String }
 
 
@@ -104,12 +103,10 @@ type alias Model =
     }
 
 
-init : ( Model, Cmd Msg )
+init : Model
 init =
-    ( { form = initialForm
-      }
-    , Cmd.none
-    )
+    { form = initialForm
+    }
 
 
 initialForm : RecipeForm
@@ -163,15 +160,86 @@ fromRecipe recipe =
     }
 
 
-view : Model -> Element Msg
-view { form } =
-    column [ Region.mainContent, width fill ]
-        [ viewForm form
+
+-- DRAFT
+
+
+{-| What's kept in the browser until the recipe is saved: everything except images that aren't uploaded yet
+-}
+encodeDraft : Model -> Encode.Value
+encodeDraft { form } =
+    let
+        encodeImage status =
+            case status of
+                Done _ { url, maybeUrl1600 } ->
+                    Just <|
+                        Encode.object
+                            [ ( "url", Encode.string url )
+                            , ( "url1600", maybeUrl1600 |> Maybe.map Encode.string |> Maybe.withDefault Encode.null )
+                            ]
+
+                _ ->
+                    Nothing
+    in
+    Encode.object
+        [ ( "title", Encode.string form.title )
+        , ( "description", Encode.string form.description )
+        , ( "portions", Encode.int form.portions )
+        , ( "instructions", Encode.string form.instructions )
+        , ( "ingredients", Encode.string form.ingredients )
+        , ( "tags", Encode.list Encode.string form.tags )
+        , ( "newTag", Encode.string form.newTagInput )
+        , ( "images", Encode.list identity (List.filterMap encodeImage (Dict.values form.images)) )
         ]
 
 
-viewForm : RecipeForm -> Element Msg
-viewForm form =
+draftDecoder : Decode.Decoder Model
+draftDecoder =
+    Decode.map8
+        (\title description portions instructions ingredients tags newTag images ->
+            { form =
+                { initialForm
+                    | title = title
+                    , description = description
+                    , portions = portions
+                    , instructions = instructions
+                    , ingredients = ingredients
+                    , tags = tags
+                    , newTagInput = newTag
+                    , images = images |> List.indexedMap Tuple.pair |> Dict.fromList
+                }
+            }
+        )
+        (Decode.field "title" Decode.string)
+        (Decode.field "description" Decode.string)
+        (Decode.field "portions" Decode.int)
+        (Decode.field "instructions" Decode.string)
+        (Decode.field "ingredients" Decode.string)
+        (Decode.field "tags" (Decode.list Decode.string))
+        (Decode.field "newTag" Decode.string)
+        (Decode.field "images"
+            (Decode.list
+                (Decode.map2 (\url url1600 -> Done Nothing { url = url, maybeUrl1600 = url1600 })
+                    (Decode.field "url" Decode.string)
+                    (Decode.field "url1600" (Decode.nullable Decode.string))
+                )
+            )
+        )
+
+
+subscriptions : Model -> Sub Msg
+subscriptions { form } =
+    Dict.keys form.images
+        |> List.map (\idx -> Http.track ("image" ++ String.fromInt idx) (GotImageUploadProgress idx))
+        |> Sub.batch
+
+
+
+-- VIEW
+
+
+view : Bool -> Model -> Element Msg
+view saving { form } =
     column [ width (fill |> Element.maximum 700), centerX, spacing 20, padding 10, Font.extraLight ]
         [ viewTitleInput form.titleValidationActive form.title
         , viewImagesInput form.images form.tooManyFilesError
@@ -199,7 +267,7 @@ viewForm form =
             )
             form.images
             imagesValidator
-        , viewSaveButton form.formValidationStatus
+        , viewSaveButton saving form.formValidationStatus
         ]
 
 
@@ -371,6 +439,13 @@ viewUploadStatus idx status =
                 , removeButton [ icon FeatherIcons.trash ]
                 ]
 
+        Done Nothing { maybeUrl1600 } ->
+            if maybeUrl1600 == Nothing then
+                withMessage "Bilden är uppladdad och syns när du har sparat." [ removeButton [ icon FeatherIcons.trash ] ]
+
+            else
+                buttons [ removeButton [ icon FeatherIcons.trash ] ]
+
         Done _ _ ->
             buttons [ removeButton [ icon FeatherIcons.trash ] ]
 
@@ -520,30 +595,27 @@ viewTag tag =
         (text tag)
 
 
-viewSaveButton : ValidationStatus -> Element Msg
-viewSaveButton status =
+viewSaveButton : Bool -> ValidationStatus -> Element Msg
+viewSaveButton saving status =
     let
-        activeButton =
-            case status of
-                Invalid ->
-                    False
-
-                _ ->
-                    True
+        inactive label =
+            Input.button
+                [ Background.color Palette.grey, Border.rounded 2, padding 10, Font.color Palette.white ]
+                { onPress = Nothing, label = text label }
     in
-    if activeButton then
-        Input.button
-            [ Background.color Palette.green, Border.rounded 2, padding 10, Font.color Palette.white ]
-            { onPress = Just SubmitForm
-            , label = text "Spara"
-            }
+    case ( saving, status ) of
+        ( True, _ ) ->
+            inactive "Sparar..."
 
-    else
-        Input.button
-            [ Background.color Palette.grey, Border.rounded 2, padding 10, Font.color Palette.white ]
-            { onPress = Nothing
-            , label = text "Fyll i formuläret korrekt ⛔️"
-            }
+        ( False, Invalid ) ->
+            inactive "Fyll i formuläret korrekt ⛔️"
+
+        _ ->
+            Input.button
+                [ Background.color Palette.green, Border.rounded 2, padding 10, Font.color Palette.white ]
+                { onPress = Just SubmitForm
+                , label = text "Spara"
+                }
 
 
 
@@ -575,11 +647,6 @@ type Msg
 portMsg : Decode.Value -> Msg
 portMsg =
     PortMsgReceived
-
-
-uploadProgressMsg : Int -> Http.Progress -> Msg
-uploadProgressMsg =
-    GotImageUploadProgress
 
 
 update : Msg -> Model -> ( Model, Cmd Msg )
