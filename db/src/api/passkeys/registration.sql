@@ -119,7 +119,6 @@ revoke all privileges on function api.verify_registration_response(text, text) f
 
 /*
 API route /rpc/passkey_registration_complete
-Call this with the header `Prefer: params=single-object`
 */
 create or replace function api.passkey_registration_complete(param json) returns json as $$
 -- param->>'expected_challenge" can be trusted as it's injected into the body from the session cookie by openresty

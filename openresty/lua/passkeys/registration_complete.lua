@@ -10,14 +10,13 @@ if session and session:get("challenge") then
     ngx.req.read_body()
     local body = ngx.req.get_body_data()
     -- ...and inject the challenge into it from session
-    local new_body = cjson.encode({
+    local new_body = cjson.encode({ param = {
         expected_challenge = session:get("challenge"),
         raw_credential = cjson.decode(body).credential,
         name = cjson.decode(body).name
-    })
+    } })
 
     -- make the request to Postgrest with the new_body
-    ngx.req.set_header("Prefer", "params=single-object")
     local res = ngx.location.capture(
         "/internal/rest/rpc/passkey_registration_complete",
             { method = ngx.HTTP_POST, body = new_body }
