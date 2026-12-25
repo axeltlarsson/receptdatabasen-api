@@ -7,10 +7,9 @@ local utils = require "utils"
 -- read the body so we can forward it
 ngx.req.read_body()
 
-ngx.req.set_header("Prefer", "params=single-object")
 local res = ngx.location.capture(
     "/internal/rest/rpc/passkey_authentication_begin",
-    { method = ngx.HTTP_POST, always_forward_body  = true }
+    { method = ngx.HTTP_POST, body = cjson.encode({ param = cjson.decode(ngx.req.get_body_data() or "{}") }) }
     )
 
 -- read the response from PostgREST
