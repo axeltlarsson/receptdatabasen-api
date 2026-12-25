@@ -1,190 +1,64 @@
-module IngredientTest exposing (..)
+module IngredientTest exposing (all)
 
 import Expect
 import Page.Recipe.Ingredient as Ingredient
-import Test exposing (..)
-
-
-ingredients : List String -> List (Result String String)
-ingredients strings =
-    strings
-        |> List.map Ingredient.fromString
-        |> List.map (Result.map Ingredient.toString)
-
-
-scaledIngredients : Float -> List String -> List (Result String String)
-scaledIngredients scale strings =
-    strings
-        |> List.map Ingredient.fromString
-        |> List.map (Result.map (Ingredient.scale scale))
-        |> List.map (Result.map Ingredient.toString)
+import Test exposing (Test, describe, test)
 
 
 all : Test
 all =
-    describe "Ingredient"
-        [ describe "fromString"
-            [ test "floats" <|
-                \_ ->
-                    Expect.equal
-                        [ Ok "1 kg mjöl"
-                        , Ok "1,2 l mjölk"
-                        , Ok "1,2 l mjölk"
-                        , Ok "1,1 l chicken broth see"
-                        , Ok "123,46 l maizena"
-                        , Ok "3,02 dl majs"
-                        ]
-                    <|
-                        ingredients
-                            [ "1 kg mjöl"
-                            , "1,2 l mjölk"
-                            , "1.2 l mjölk"
-                            , "1,1l chicken broth see"
-                            , "123,456 l maizena"
-                            , "3,015 dl majs"
-                            ]
-            , test "fractions" <|
-                \_ ->
-                    Expect.equal
-                        [ Ok "0,5 st red jalapeno pepper sliced, or a couple Thai chiles, halved"
-                        , Ok "0,75 onion, sliced"
-                        , Ok "2,75 dl socker"
-                        , Ok "3 /0 dl kakao" -- TODO: ideally the 3 should not be parsed as a quantity here, so that scaling is disabled
-                        , Ok "0,33 dl mjölk"
-                        ]
-                    <|
-                        ingredients
-                            [ "1/2 st red jalapeno pepper sliced, or a couple Thai chiles, halved"
-                            , "3/4 onion, sliced"
-                            , "2 3/4 dl socker"
-                            , "3/0 dl kakao"
-                            , "1/3 dl mjölk"
-                            ]
-            , test "basic" <|
-                \_ ->
-                    Expect.equal
-                        [ Ok "1 kg mjöl"
-                        , Ok "1 kruka dill"
-                        , Ok "peppar"
-                        , Ok "salt"
-                        , Ok "förp soppa (gärna skärgårdssoppa, à 5 dl)"
-                        , Ok "1 msk coconut oil"
-                        , Ok "2 st garlic cloves chopped"
-                        , Ok "3 st quarter-inch slices slices galangal or ginger"
-                        , Ok "1 st lemongrass stalk pounded with the side of a knife and cut into 2-inch long pieces"
-                        , Ok "2 tsk red Thai curry paste"
-                        , Ok "2 st medium chicken breasts cut into bite-sized pieces, see Note 2 for vegan/vegetarian or to use shrimp"
-                        , Ok "250 g white mushroom caps sliced"
-                        , Ok "fresh cilantro (sv. koriander) chopped, for garnish"
-                        ]
-                    <|
-                        ingredients
-                            [ "1 kg mjöl"
-                            , "1 kruka dill"
-                            , "peppar"
-                            , "salt"
-                            , "förp soppa (gärna skärgårdssoppa, à 5 dl)"
-                            , "1 msk coconut oil"
-                            , "2 st garlic cloves chopped"
-                            , "3 st quarter-inch slices slices galangal or ginger"
-                            , "1 st lemongrass stalk pounded with the side of a knife and cut into 2-inch long pieces"
-                            , "2 tsk red Thai curry paste"
-                            , "2 st medium chicken breasts cut into bite-sized pieces, see Note 2 for vegan/vegetarian or to use shrimp"
-                            , "250 g white mushroom caps sliced"
-                            , "fresh cilantro (sv. koriander) chopped, for garnish"
-                            ]
-            , test "ranges" <|
-                \_ ->
-                    Expect.equal
-                        [ Ok "1 - 2 msk coconut sugar (alt brunt farinsocker)"
-                        , Ok "1,5 - 2 msk fish sauce plus more to taste"
-                        , Ok "2 - 3 msk fresh lime juice"
-                        , Ok "2 - 3 msk green onions (sv. saladslök) sliced thin"
-                        , Ok "2 - 2,75 dl polentagryn"
-                        , Ok "2,88 - 3,75 dl cashewnötter"
-                        ]
-                    <|
-                        ingredients
-                            [ "1-2 msk coconut sugar (alt brunt farinsocker)"
-                            , "1 1/2 - 2 msk fish sauce plus more to taste"
-                            , "2-3 msk fresh lime juice"
-                            , "2-3 msk green onions (sv. saladslök) sliced thin"
-                            , "2 - 2 3/4 dl polentagryn"
-                            , "2 7/8 - 3 3/4 dl cashewnötter"
-                            ]
-            , test "prefixes" <|
-                \_ ->
-                    Expect.equal
-                        [ Ok "ca 7 dl havregryn" ]
-                    <|
-                        ingredients [ "ca 7 dl havregryn" ]
+    describe "Ingredient.scale"
+        [ doubles "every way to write a number"
+            [ ( "1 kg mjöl", "2 kg mjöl" )
+            , ( "250g fläskfärs", "500g fläskfärs" )
+            , ( "1,25 tsk salt", "2,5 tsk salt" )
+            , ( "0.75 kg sura äpplen", "1,5 kg sura äpplen" )
+            , ( "1/3 dl mjölk", "0,67 dl mjölk" )
+            , ( "2 3/4 dl socker", "5,5 dl socker" )
+            , ( "½ tsk flingsalt", "1 tsk flingsalt" )
+            , ( "1 ½ dl vetemjöl", "3 dl vetemjöl" )
+            , ( "2¼ dl vatten", "4,5 dl vatten" )
             ]
-        , describe "scale"
-            [ test "basic" <|
-                \_ ->
-                    Expect.equal
-                        [ Ok "1,5 kg mjöl"
-                        , Ok "1,5 kruka dill"
-                        , Ok "peppar"
-                        , Ok "salt"
-                        , Ok "förp soppa (gärna skärgårdssoppa, à 5 dl)"
-                        , Ok "1,5 msk coconut oil"
-                        , Ok "3 st garlic cloves chopped"
-                        , Ok "4,5 st quarter-inch slices slices galangal or ginger"
-                        , Ok "1,5 st lemongrass stalk pounded with the side of a knife and cut into 2-inch long pieces"
-                        , Ok "3 tsk red Thai curry paste"
-                        , Ok "3 st medium chicken breasts cut into bite-sized pieces, see Note 2 for vegan/vegetarian or to use shrimp"
-                        , Ok "375 g white mushroom caps sliced"
-                        , Ok "fresh cilantro (sv. koriander) chopped, for garnish"
-                        ]
-                    <|
-                        scaledIngredients 1.5
-                            [ "1 kg mjöl"
-                            , "1 kruka dill"
-                            , "peppar"
-                            , "salt"
-                            , "förp soppa (gärna skärgårdssoppa, à 5 dl)"
-                            , "1 msk coconut oil"
-                            , "2 st garlic cloves chopped"
-                            , "3 st quarter-inch slices slices galangal or ginger"
-                            , "1 st lemongrass stalk pounded with the side of a knife and cut into 2-inch long pieces"
-                            , "2 tsk red Thai curry paste"
-                            , "2 st medium chicken breasts cut into bite-sized pieces, see Note 2 for vegan/vegetarian or to use shrimp"
-                            , "250 g white mushroom caps sliced"
-                            , "fresh cilantro (sv. koriander) chopped, for garnish"
-                            ]
-            , test "prefixes" <|
-                \_ ->
-                    Expect.equal
-                        [ Ok "ca 14 dl havregryn" ]
-                    <|
-                        scaledIngredients 2 [ "ca 7 dl havregryn" ]
-            , test "ranges" <|
-                \_ ->
-                    Expect.equal
-                        [ Ok "3 - 6 msk coconut sugar (alt brunt farinsocker)"
-                        , Ok "4,5 - 6 msk fish sauce plus more to taste"
-                        , Ok "6 - 9 msk fresh lime juice"
-                        , Ok "6 - 9 msk green onions (sv. saladslök) sliced thin"
-                        , Ok "6 - 8,25 dl polentagryn"
-                        , Ok "8,63 - 11,25 dl cashewnötter"
-                        , Ok "3 - 4,5 dl mjölk"
-                        , Ok "10,5 - 12 dl mjölk"
-                        , Ok "10,5 - 13,5 dl mjölk"
-                        , Ok "10,5 - 13,5 dl mjölk"
-                        ]
-                    <|
-                        scaledIngredients 3
-                            [ "1-2 msk coconut sugar (alt brunt farinsocker)"
-                            , "1 1/2 - 2 msk fish sauce plus more to taste"
-                            , "2-3 msk fresh lime juice"
-                            , "2-3 msk green onions (sv. saladslök) sliced thin"
-                            , "2 - 2 3/4 dl polentagryn"
-                            , "2 7/8 - 3 3/4 dl cashewnötter"
-                            , "1 - 1,5 dl mjölk"
-                            , "3,5 - 4 dl mjölk"
-                            , "3,5 - 4,5 dl mjölk"
-                            , "3.5 - 4.5 dl mjölk"
-                            ]
+        , doubles "amounts after the name"
+            [ ( "ca 7 dl havregryn", "ca 14 dl havregryn" )
+            , ( "Pasta 400 g", "Pasta 800 g" )
+            , ( "Vitt vin (torrt) 1 dl", "Vitt vin (torrt) 2 dl" )
+            , ( "Sås: 2 dl grädde", "Sås: 4 dl grädde" )
+            , ( "(2 dl naturell yoghurt)", "(4 dl naturell yoghurt)" )
             ]
+        , doubles "amounts that belong together"
+            [ ( "1-2 msk soja", "2-4 msk soja" )
+            , ( "Kalvfond, 1½–2 dl", "Kalvfond, 3–4 dl" )
+            , ( "2 7/8 - 3 3/4 dl cashewnötter", "5,75 - 7,5 dl cashewnötter" )
+            , ( "75 g + 2 msk + 1 msk smör", "150 g + 4 msk + 2 msk smör" )
+            , ( "4 dl ris, 7,5 dl vatten", "8 dl ris, 15 dl vatten" )
+            , ( "170 g eller 12 st digestivekex", "340 g eller 24 st digestivekex" )
+            , ( "3 stora/ 6 små äpplen", "6 stora/ 12 små äpplen" )
+            ]
+        , doubles "only the amounts"
+            [ ( "350 g mörk choklad (55%)", "700 g mörk choklad (55%)" )
+            , ( "1 dl lagrad ost, 17 %", "2 dl lagrad ost, 17 %" )
+            , ( "1 x 25g pack coriander", "2 x 25g pack coriander" )
+            , ( "200 g pasta (50 g per person)", "400 g pasta (50 g per person)" )
+            , ( "2 kokta humrar à 350 - 400 g", "4 kokta humrar à 350 - 400 g" )
+            , ( "4 skivor – ta fram 30 min innan", "8 skivor – ta fram 30 min innan" )
+            ]
+        , doubles "nothing that doesn't depend on the portions" <|
+            List.map (\line -> ( line, line ))
+                [ "salt"
+                , "Per skål: 1 msk tahini + 1 msk chiliolja"
+                , "50 g bröd per person"
+                , "en hel kyckling, à 1,4 kg"
+                , "ättika (24%)"
+                , "15 % grädde"
+                , "50/50 högrev- och fläskfärs"
+                ]
+        , test "shows the line as it's written when the portions aren't changed" <|
+            \_ -> Ingredient.scale 1 "1/2 tsk salt" |> Expect.equal "1/2 tsk salt"
         ]
+
+
+doubles : String -> List ( String, String ) -> Test
+doubles description lines =
+    test ("doubles " ++ description) <|
+        \_ -> List.map (Tuple.first >> Ingredient.scale 2) lines |> Expect.equal (List.map Tuple.second lines)
