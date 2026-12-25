@@ -34,6 +34,15 @@
   font-weight: 400 !important;
 }
 
+/* Until the editor has loaded */
+easy-mde > textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 300px;
+  padding: 10px;
+  font: inherit;
+}
+
 /* Responsive iframes, from https://www.benmarshall.me/responsive-iframes/ */
 .iframe-container {
   overflow: hidden !important;
