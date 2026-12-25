@@ -792,10 +792,18 @@ update msg ({ form } as model) =
 
         SubmitForm ->
             let
+                -- a tag that's written but not added yet
+                withLastTag =
+                    if String.trim form.newTagInput == "" then
+                        form
+
+                    else
+                        update NewTagEntered model |> Tuple.first |> .form
+
                 activatedModel valid =
                     { model
                         | form =
-                            { form
+                            { withLastTag
                                 | titleValidationActive = True
                                 , descriptionValidationActive = True
                                 , instructionsValidationActive = True
@@ -805,7 +813,7 @@ update msg ({ form } as model) =
                             }
                     }
             in
-            case validator model.form of
+            case validator withLastTag of
                 Ok verifiedForm ->
                     ( activatedModel Valid
                     , submitForm verifiedForm
