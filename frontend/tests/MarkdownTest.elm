@@ -1,7 +1,7 @@
 module MarkdownTest exposing (all)
 
 import Expect
-import Page.Recipe.Markdown exposing (linesToList)
+import Page.Recipe.Markdown exposing (linesToList, withoutIndentation)
 import Recipe.IngredientsParser exposing (parseIngredients)
 import Test exposing (..)
 
@@ -28,4 +28,8 @@ all =
                     |> linesToList
                     |> parseIngredients
                     |> Expect.equal [ "5 dl mjölk", "100 g smör" ]
+        , test "has no indentation, which would hide the text" <|
+            \_ ->
+                withoutIndentation "* Blanda allt:\n\t* 1 chili\n    * 2 msk soja"
+                    |> Expect.equal "* Blanda allt:\n* 1 chili\n* 2 msk soja"
         ]
