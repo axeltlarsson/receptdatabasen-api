@@ -7,6 +7,3 @@ sqitch --chdir db/migrations revert -y --to "${revert_to}"
 
 # deploy again
 sqitch --chdir db/migrations deploy
-
-# reload postgrest
-# docker-compose kill -s SIGUSR1 postgrest

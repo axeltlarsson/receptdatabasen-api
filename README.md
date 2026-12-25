@@ -33,16 +33,13 @@ Using [httpie](https://httpie.org/doc) it's very easy to interact with the API:
 
 ## Testing
 
-The starter kit comes with a testing infrastructure setup. You can write pgTAP tests that run directly in your database,
-useful for testing the logic that resides in your database (user privileges, Row Level Security, stored procedures).
-Integration tests are written in JavaScript (in process of migration to Python - e.g. for passkeys).
+The starter kit comes with a testing infrastructure setup. Integration tests are written in JavaScript (in process of migration to Python - e.g. for passkeys).
 
 Here is how you run them
 
 ``` bash
 npm install                     # Install test dependencies
-npm test                        # Run all tests (db, rest)
-npm run test_db                 # Run pgTAP tests
+npm test                        # Run all tests
 npm run test_rest               # Run integration tests
 npm run test_image_server
 ```
@@ -63,14 +60,11 @@ npm run test_image_server
 
 ## Importing production database
 
-`import_prod_db.sh` or with Nix devShell `import-prod`.
-
-N.B! `JWT_SECRET` and `COOKIE_SECRET` need to match from prod unless you create a new user manually (future improvement
-for the script). N.B! The image download doesn't work.
+`import-prod <host> --photos` in the dev shell. Log in as alice or bob with the password `pass`.
 
 ## Deployment
 
-Add the production host as a bare git repo, and set up the post-recieve hook, then see scripts/deploy.
+The flake has a NixOS module that runs everything, [nix/module.nix](nix/module.nix). The server's own flake uses it.
 
 ## Migrations 🗃
 
@@ -123,9 +117,7 @@ authentication, you need additional components. For this reason, some developers
 not the scope of PostgREST or think of it just as a prototyping utility and not a powerful/flexible production component
 with excellent performance. This repository aims to be a starting point for all PostgREST based projects and bring all
 components together under a well defined structure. We also provide tooling that will aid you with iterating on your
-project and tools/scripts to enable a build pipeline to push everything to production. There are quite a few components
-in the stack but you can safely comment out pg_amqp_bridge/rabbitmq (or even openresty) instances in docker-compose.yml
-if you don't need the features/functionality they provide.
+project and tools/scripts to enable a build pipeline to push everything to production.
 
 ## Directory Layout
 
@@ -142,11 +134,8 @@ if you don't need the features/functionality they provide.
 ├── openresty                 # Reverse proxy configurations and Lua code
 │   ├── lua                   # Application Lua code
 │   ├── nginx                 # Nginx configuration files
-│   ├── html                  # Static frontend files
-│   └── Dockerfile            # Dockerfile definition for building production images
+│   └── html                  # Static frontend files
 ├── tests                     # Tests for all the components
-│   ├── db                    # pgTap tests for the db
 │   └── rest                  # REST interface tests
-├── docker-compose.yml        # Defines Docker services, networks and volumes
 └── .env                      # Project configurations
 ```
