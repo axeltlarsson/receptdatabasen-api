@@ -2,16 +2,22 @@ port module Page.Recipe.Editor exposing (Model, Msg, initEdit, initNew, subscrip
 
 import Api exposing (ServerError)
 import Browser.Dom as Dom
-import Element exposing (Element, column, el, fill, padding, text, width)
-import Http
+import Element exposing (Element, centerX, column, el, fill, padding, paragraph, spacing, text, width)
+import Element.Background as Background
+import Element.Border as Border
+import Element.Font as Font
+import Element.Input as Input
+import Element.Region as Region
 import Json.Decode as Decode
 import Json.Encode as Encode
 import Loading
 import Page.Recipe.Form as Form
+import Palette
 import Recipe exposing (Full, Recipe)
 import Recipe.Slug as Slug exposing (Slug)
-import Route
+import Route exposing (Route)
 import Session exposing (Session)
+import Storage
 import Task
 
 
@@ -20,74 +26,101 @@ port editorPortReceiver : (Decode.Value -> msg) -> Sub msg
 
 
 -- MODEL
+-- Every change is kept as a draft in the browser, until the recipe is saved
 
 
 type alias Model =
     { session : Session
+
+    -- Nothing for a new recipe
+    , slug : Maybe Slug
     , status : Status
     }
 
 
 type Status
-    = -- New Recipe
-      EditingNew (Maybe ServerError) Form.Model
-    | Creating Form.Model
-      -- Edit Recipe
-    | Loading Slug
-    | LoadingFailed Slug
-    | Editing Slug (Maybe ServerError) Form.Model
-    | Saving Slug Form.Model
+    = Loading
+    | LoadingFailed ServerError
+    | Editing Work
+    | Saving Work
+
+
+type alias Work =
+    { form : Form.Model
+
+    -- without the draft
+    , original : Form.Model
+    , notice : Notice
+    , problem : Maybe ServerError
+    }
+
+
+type Notice
+    = NoNotice
+    | Restored
+    | Removed Form.Model
 
 
 initNew : Session -> ( Model, Cmd Msg )
 initNew session =
-    let
-        toModel subModel =
-            { session = session
-            , status = EditingNew Nothing subModel
-            }
-
-        ( model, msg ) =
-            Form.init |> updateWith toModel FormMsg
-    in
-    ( model, Cmd.batch [ msg, resetViewport ] )
-
-
-updateWith :
-    (subModel -> Model)
-    -> (subMsg -> Msg)
-    -> ( subModel, Cmd subMsg )
-    -> ( Model, Cmd Msg )
-updateWith toModel toMsg ( subModel, subCmd ) =
-    ( toModel subModel
-    , Cmd.map toMsg subCmd
-    )
+    open { session = session, slug = Nothing, status = Loading } Form.init
+        |> andResetViewport
 
 
 initEdit : Session -> Slug -> ( Model, Cmd Msg )
 initEdit session slug =
-    case Session.recipe session slug of
+    let
+        model =
+            { session = session, slug = Just slug, status = Loading }
+    in
+    (case Session.recipe session slug of
         Just recipe ->
-            ( { session = session
-              , status = Editing slug Nothing <| Form.fromRecipe recipe
-              }
-            , resetViewport
-            )
+            open model (Form.fromRecipe recipe)
 
         Nothing ->
-            ( { session = session
-              , status = Loading slug
-              }
-            , Cmd.batch
-                [ Recipe.fetch slug (CompletedRecipeLoad slug)
-                , resetViewport
-                ]
-            )
+            ( model, Recipe.fetch slug LoadedRecipe )
+    )
+        |> andResetViewport
 
 
-resetViewport : Cmd Msg
-resetViewport =
-    Task.perform (\_ -> SetViewport) (Dom.setViewport 0 0)
+andResetViewport : ( Model, Cmd Msg ) -> ( Model, Cmd Msg )
+andResetViewport ( model, cmd ) =
+    ( model, Cmd.batch [ cmd, Task.perform (\_ -> SetViewport) (Dom.setViewport 0 0) ] )
+
+
+route : Model -> Route
+route { slug } =
+    slug |> Maybe.map Route.EditRecipe |> Maybe.withDefault Route.NewRecipe
+
+
+
+-- DRAFTS
+
+
+open : Model -> Form.Model -> ( Model, Cmd Msg )
+open model form =
+    ( { model | status = Editing { form = form, original = form, notice = NoNotice, problem = Nothing } }
+    , Storage.load (draftName model)
+    )
+
+
+isUnchanged : Work -> Bool
+isUnchanged { form, original } =
+    let
+        toString =
+            Form.encodeDraft >> Encode.encode 0
+    in
+    toString form == toString original
+
+
+removeDraft : Model -> Cmd Msg
+removeDraft model =
+    Storage.save ( draftName model, Encode.null )
+
+
+draftName : Model -> String
+draftName model =
+    "draft " ++ Route.toString (route model)
 
 
 
@@ -96,244 +129,168 @@ resetViewport =
 
 view : Model -> { title : String, stickyContent : Element msg, content : Element Msg }
 view model =
-    let
-        skeleton prob children =
-            column [ width fill ]
-                (List.append
-                    [ Element.map FormMsg children ]
-                    [ el [ width fill, padding 10 ]
-                        (prob
-                            |> (Maybe.map (Api.viewServerError "Något gick fel när receptet skulle sparas!")
-                                    >> Maybe.withDefault Element.none
-                               )
-                        )
-                    ]
-                )
-    in
     { title =
-        case model.status of
-            EditingNew _ _ ->
-                "Nytt recept"
-
-            Creating _ ->
-                "Nytt recept"
-
-            _ ->
-                "Ändra recept"
+        model.slug
+            |> Maybe.map (\slug -> "Ändra " ++ Slug.toString slug)
+            |> Maybe.withDefault "Nytt recept"
     , stickyContent = Element.none
     , content =
         case model.status of
-            -- Creating a new recipe
-            EditingNew serverError form ->
-                skeleton serverError <| Form.view form
+            Loading ->
+                Element.html Loading.animation
 
-            Creating form ->
-                skeleton Nothing <| Form.view form
+            LoadingFailed error ->
+                Api.viewRetry "Kunde inte hämta receptet" ClickedTryAgain error
 
-            -- Editing an existing recipe
-            Loading _ ->
-                skeleton Nothing (Element.html Loading.animation)
+            Editing work ->
+                viewWork False work
 
-            LoadingFailed slug ->
-                skeleton Nothing <| text ("Kunde ej ladda in receptet " ++ Slug.toString slug)
-
-            Editing _ serverError form ->
-                skeleton serverError <| Form.view form
-
-            Saving _ form ->
-                skeleton Nothing <| Form.view form
+            Saving work ->
+                viewWork True work
     }
+
+
+viewWork : Bool -> Work -> Element Msg
+viewWork saving work =
+    column [ Region.mainContent, centerX, width (fill |> Element.maximum 700) ]
+        [ viewNotice work
+        , Element.map FormMsg (Form.view saving work.form)
+        , work.problem |> Maybe.map (viewProblem >> el [ width fill, padding 10 ]) |> Maybe.withDefault Element.none
+        ]
+
+
+viewProblem : ServerError -> Element Msg
+viewProblem error =
+    if Api.httpStatus error == Just 409 then
+        paragraph [ Font.color Palette.red, Region.announce ] [ text "Det finns redan ett recept som heter så. Byt titel och spara igen." ]
+
+    else
+        Api.viewServerError "Receptet är inte sparat, men utkastet finns kvar" error
+
+
+viewNotice : Work -> Element Msg
+viewNotice work =
+    let
+        box description action label =
+            el [ width fill, padding 10 ] <|
+                column [ width fill, spacing 10, padding 10, Border.rounded 2, Background.color Palette.lavenderBlush ]
+                    [ paragraph [] [ text description ]
+                    , Input.button [ Font.underline, Element.paddingXY 0 10 ] { onPress = Just action, label = text label }
+                    ]
+    in
+    case ( work.notice, isUnchanged work ) of
+        ( Restored, False ) ->
+            box "Det här är ett utkast som inte är sparat." (SetForm work.original (Removed work.form)) "Ta bort utkastet"
+
+        ( Removed form, True ) ->
+            box "Utkastet är borttaget." (SetForm form Restored) "Ångra"
+
+        _ ->
+            Element.none
+
+
+
+-- UPDATE
 
 
 type Msg
     = FormMsg Form.Msg
-    | CompletedCreate (Result Api.ServerError (Recipe Full))
-    | CompletedRecipeLoad Slug (Result Api.ServerError (Recipe Full))
-    | CompletedEdit (Result Api.ServerError (Recipe Full))
     | PortMsg Decode.Value
-    | GotImageUploadProgress Int Http.Progress
+    | GotDraft Decode.Value
+    | LoadedRecipe (Result ServerError (Recipe Full))
+    | ClickedTryAgain
+    | SetForm Form.Model Notice
+    | Saved (Result ServerError (Recipe Full))
     | SetViewport
 
 
-formToModel : Model -> Form.Model -> Model
-formToModel { status, session } form =
-    let
-        newStatus =
-            case status of
-                EditingNew serverError _ ->
-                    EditingNew serverError form
-
-                Creating _ ->
-                    Creating form
-
-                Editing slug serverError _ ->
-                    Editing slug serverError form
-
-                s ->
-                    s
-    in
-    { session = session
-    , status = newStatus
-    }
-
-
 update : Msg -> Model -> ( Model, Cmd Msg )
-update msg ({ status } as model) =
-    case msg of
-        FormMsg (Form.SubmitValidForm jsonForm) ->
-            jsonForm
-                |> save status
-                |> Tuple.mapFirst (\newStatus -> { model | status = newStatus })
+update msg model =
+    case ( msg, model.status ) of
+        ( LoadedRecipe (Ok recipe), Loading ) ->
+            open model (Form.fromRecipe recipe)
 
-        FormMsg subMsg ->
-            let
-                updateForm form =
-                    Form.update subMsg form
-                        |> updateWith (formToModel model) FormMsg
-            in
-            case status of
-                EditingNew _ form ->
-                    updateForm form
+        ( LoadedRecipe (Err Api.Unauthorized), _ ) ->
+            ( model, goToLogin model )
 
-                Editing _ _ form ->
-                    updateForm form
+        ( LoadedRecipe (Err error), Loading ) ->
+            ( { model | status = LoadingFailed error }, Cmd.none )
 
-                Creating form ->
-                    updateForm form
+        ( ClickedTryAgain, _ ) ->
+            model.slug |> Maybe.map (initEdit model.session) |> Maybe.withDefault ( model, Cmd.none )
 
-                -- Disallow editing the form in all other situations:
-                Loading _ ->
+        ( GotDraft value, Editing work ) ->
+            case Decode.decodeValue Form.draftDecoder value of
+                Ok draft ->
+                    ( { model | status = Editing { work | form = draft, notice = Restored } }, Cmd.none )
+
+                Err _ ->
                     ( model, Cmd.none )
 
-                LoadingFailed _ ->
-                    ( model, Cmd.none )
+        ( FormMsg (Form.SubmitValidForm jsonForm), Editing work ) ->
+            ( { model | status = Saving { work | problem = Nothing } }
+            , case model.slug of
+                Just slug ->
+                    Recipe.edit slug jsonForm Saved
 
-                Saving _ _ ->
-                    ( model, Cmd.none )
+                Nothing ->
+                    Recipe.create jsonForm Saved
+            )
 
-        PortMsg value ->
-            let
-                updateFormWithPortMsg form =
-                    Form.update (Form.portMsg value) form
-                        |> updateWith (formToModel model) FormMsg
-            in
-            case status of
-                EditingNew _ form ->
-                    updateFormWithPortMsg form
+        ( FormMsg (Form.ImageUploadComplete _ (Err Api.Unauthorized)), _ ) ->
+            ( model, goToLogin model )
 
-                Editing _ _ form ->
-                    updateFormWithPortMsg form
+        ( FormMsg subMsg, Editing work ) ->
+            updateForm model work subMsg
 
-                Creating form ->
-                    updateFormWithPortMsg form
+        ( PortMsg value, Editing work ) ->
+            updateForm model work (Form.portMsg value)
 
-                Loading _ ->
-                    ( model, Cmd.none )
+        ( SetForm form notice, Editing work ) ->
+            keepEditing model { work | form = form, notice = notice, problem = Nothing }
 
-                LoadingFailed _ ->
-                    ( model, Cmd.none )
-
-                Saving _ _ ->
-                    ( model, Cmd.none )
-
-        GotImageUploadProgress idx progress ->
-            let
-                updateFormWithUploadProgress form =
-                    Form.update (Form.uploadProgressMsg idx progress) form
-                        |> updateWith (formToModel model) FormMsg
-            in
-            case status of
-                EditingNew _ form ->
-                    updateFormWithUploadProgress form
-
-                Editing _ _ form ->
-                    updateFormWithUploadProgress form
-
-                Creating form ->
-                    updateFormWithUploadProgress form
-
-                Loading _ ->
-                    ( model, Cmd.none )
-
-                LoadingFailed _ ->
-                    ( model, Cmd.none )
-
-                Saving _ _ ->
-                    ( model, Cmd.none )
-
-        -- Server events
-        CompletedRecipeLoad _ (Ok recipe) ->
-            let
-                newStatus =
-                    Editing (Recipe.slug recipe) Nothing (Form.fromRecipe recipe)
-            in
-            ( { model | status = newStatus }, Cmd.none )
-
-        CompletedRecipeLoad slug (Err error) ->
-            case error of
-                Api.Unauthorized ->
-                    let
-                        route =
-                            Route.Login (Just (Route.EditRecipe slug))
-                    in
-                    ( { model | status = LoadingFailed slug }, Route.pushUrl (Session.navKey (toSession model)) route )
-
-                _ ->
-                    ( { model | status = LoadingFailed slug }, Cmd.none )
-
-        CompletedCreate (Ok recipe) ->
+        ( Saved (Ok recipe), Saving _ ) ->
             ( { model | session = Session.addRecipe recipe model.session }
-            , Route.Recipe (Recipe.slug recipe)
-                |> Route.replaceUrl (Session.navKey model.session)
+            , Cmd.batch
+                [ removeDraft model
+                , Route.replaceUrl (Session.navKey model.session) (Route.Recipe (Recipe.slug recipe))
+                ]
             )
 
-        CompletedCreate (Err Api.Unauthorized) ->
-            ( model, Route.pushUrl (Session.navKey (toSession model)) (Route.Login (Just Route.NewRecipe)) )
+        ( Saved (Err Api.Unauthorized), Saving _ ) ->
+            ( model, goToLogin model )
 
-        CompletedCreate (Err error) ->
-            ( { model | status = savingError error model.status }
-            , Cmd.none
-            )
+        ( Saved (Err error), Saving work ) ->
+            ( { model | status = Editing { work | problem = Just error } }, Cmd.none )
 
-        CompletedEdit (Ok recipe) ->
-            ( { model | session = Session.addRecipe recipe model.session }
-            , Route.Recipe (Recipe.slug recipe)
-                |> Route.replaceUrl (Session.navKey model.session)
-            )
-
-        CompletedEdit (Err error) ->
-            ( { model | status = savingError error model.status }
-            , Cmd.none
-            )
-
-        SetViewport ->
+        _ ->
             ( model, Cmd.none )
 
 
-save : Status -> Encode.Value -> ( Status, Cmd Msg )
-save status jsonForm =
-    case status of
-        EditingNew _ form ->
-            ( Creating form, Recipe.create jsonForm CompletedCreate )
-
-        Editing slug _ form ->
-            ( Saving slug form, Recipe.edit slug jsonForm CompletedEdit )
-
-        _ ->
-            ( status, Cmd.none )
+updateForm : Model -> Work -> Form.Msg -> ( Model, Cmd Msg )
+updateForm model work subMsg =
+    let
+        ( form, cmd ) =
+            Form.update subMsg work.form
+    in
+    keepEditing model { work | form = form }
+        |> Tuple.mapSecond (\save -> Cmd.batch [ Cmd.map FormMsg cmd, save ])
 
 
-savingError : ServerError -> Status -> Status
-savingError error status =
-    case status of
-        Creating form ->
-            EditingNew (Just error) form
+keepEditing : Model -> Work -> ( Model, Cmd Msg )
+keepEditing model work =
+    ( { model | status = Editing work }
+    , if isUnchanged work then
+        removeDraft model
 
-        Saving slug form ->
-            Editing slug (Just error) form
+      else
+        Storage.save ( draftName model, Form.encodeDraft work.form )
+    )
 
-        _ ->
-            status
+
+goToLogin : Model -> Cmd Msg
+goToLogin model =
+    Route.replaceUrl (Session.navKey model.session) (Route.Login (Just (route model)))
 
 
 toSession : Model -> Session
@@ -342,12 +299,14 @@ toSession model =
 
 
 subscriptions : Model -> Sub Msg
-subscriptions _ =
+subscriptions model =
     Sub.batch
         [ editorPortReceiver PortMsg
-        , Http.track "image0" (GotImageUploadProgress 0)
-        , Http.track "image1" (GotImageUploadProgress 1)
-        , Http.track "image2" (GotImageUploadProgress 2)
-        , Http.track "image3" (GotImageUploadProgress 3)
-        , Http.track "image4" (GotImageUploadProgress 4)
+        , Storage.loaded GotDraft
+        , case model.status of
+            Editing work ->
+                Sub.map FormMsg (Form.subscriptions work.form)
+
+            _ ->
+                Sub.none
         ]

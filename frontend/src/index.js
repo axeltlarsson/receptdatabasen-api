@@ -246,6 +246,24 @@ app.ports.passkeyPortSender.subscribe((message) => {
   }
 });
 
+app.ports.save.subscribe(([name, value]) => {
+  try {
+    if (value === null) localStorage.removeItem(name);
+    else localStorage.setItem(name, JSON.stringify({ savedAt: Date.now(), value }));
+  } catch (err) {
+    // an error that gets through to Elm stops the whole app
+    console.error(err);
+  }
+});
+
+app.ports.load.subscribe((name) => {
+  // Elm starts to listen in the same step as it asks, so the answer has to come after it
+  queueMicrotask(() => {
+    const kept = JSON.parse(localStorage.getItem(name)) || { value: null };
+    app.ports.loaded.send(kept.value);
+  });
+});
+
 class EasyMDEditor extends HTMLElement {
   async connectedCallback() {
     const id = this.getAttribute('id');
@@ -258,6 +276,7 @@ class EasyMDEditor extends HTMLElement {
     textArea.setAttribute('aria-label', this.getAttribute('label'));
     textArea.addEventListener('input', () => send('change', textArea.value));
     textArea.addEventListener('blur', () => send('blur'));
+    this.setText = (text) => { textArea.value = text; };
     this.appendChild(textArea);
 
     const { default: EasyMDE } = await import('./editor');
@@ -334,7 +353,8 @@ class EasyMDEditor extends HTMLElement {
       placeholder: this.getAttribute('placeholder'),
       promptURLs: true,
     });
-
+    // only when it's another text, since it moves the cursor
+    this.setText = (text) => { if (text !== easyMDE.value()) easyMDE.value(text); };
     easyMDE.codemirror.getInputField().setAttribute('aria-label', this.getAttribute('label'));
     // so that Tab goes on to the next field
     easyMDE.codemirror.addKeyMap({ Tab: false, 'Shift-Tab': false });
@@ -343,7 +363,11 @@ class EasyMDEditor extends HTMLElement {
   }
 
   static get observedAttributes() {
-    return ['initialValue'];
+    return ['initialvalue'];
+  }
+
+  attributeChangedCallback(name, old, text) {
+    if (this.setText) this.setText(text);
   }
 }
 
