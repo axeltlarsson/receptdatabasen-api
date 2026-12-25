@@ -18,3 +18,13 @@ Use elm-review to find and remove dead code: `npx elm-review --fix`.
 Use `elm-test` to run the unit tests.
 
 [Parcel](https://parceljs.org/) is used to bundle the app for prod and to provide a nice dev server.
+
+## Keys
+
+- `h` `j` `k` `l`: move between recipes, or between the steps and buttons of a recipe
+- `gg` `G`: first and last
+- `Enter`: open a recipe, or tick a step
+- `/`: search. `Enter` goes to the results
+- `c`: new recipe
+- `e`: change the recipe
+- `Esc`: back from a recipe

@@ -76,6 +76,11 @@ easy-mde > textarea {
   width: 100% !important;
 }
 
+/* what gets focus ends up below the menu */
+html {
+  scroll-padding: 70px 0 10px;
+}
+
 /* elm-ui's paragraphs */
 .s.p {
   text-wrap: pretty;

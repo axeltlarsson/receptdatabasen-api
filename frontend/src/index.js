@@ -373,3 +373,27 @@ class EasyMDEditor extends HTMLElement {
 }
 
 customElements.define('easy-mde', EasyMDEditor);
+
+// From what has focus, or to the first one on the screen if that's somewhere else
+app.ports.moveFocus.subscribe(({ key, among, rows }) => {
+  const all = [...document.querySelectorAll(among)];
+  const top = (element) => element.getBoundingClientRect().top;
+  const belowMenu = (element) => top(element) > 58;
+  const perRow = rows ? all.filter((element) => top(element) === top(all[0])).length : 1;
+  const at = all.indexOf(document.activeElement);
+  const onScreen = at >= 0 && belowMenu(all[at]) && top(all[at]) < window.innerHeight;
+  const by = (steps) => (onScreen ? all[at + steps] : all.find(belowMenu));
+  const next = {
+    h: by(-1), j: by(perRow), k: by(-perRow), l: by(1), g: all[0], G: all[all.length - 1],
+  }[key];
+  if (next) next.focus();
+  if (key === 'g') window.scrollTo(0, 0);
+});
+
+// Not in Elm, since Firefox opens a search of its own if nothing stops it
+document.addEventListener('keydown', (event) => {
+  const search = document.getElementById('search-box');
+  if (event.key !== '/' || !search || event.target === search) return;
+  event.preventDefault();
+  search.focus();
+});

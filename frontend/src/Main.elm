@@ -7,6 +7,7 @@ import Browser.Navigation as Nav
 import Html
 import Json.Decode as Decode
 import Json.Encode as Encode
+import Keys
 import Page
 import Page.Blank
 import Page.Login as Login
@@ -116,13 +117,15 @@ view model =
 type Msg
     = LinkClicked Browser.UrlRequest
     | UrlChanged Url.Url
-    | GotViewport Url.Url Browser.Dom.Viewport
+    | GotViewport String Browser.Dom.Viewport
     | GotRecipeMsg Recipe.Msg
     | GotRecipeListMsg RecipeList.Msg
     | GotEditorMsg Editor.Msg
     | GotLoginMsg Login.Msg
     | GotMyProfileMsg MyProfile.Msg
     | GotWindowResize Session.Window
+    | KeyPressed String
+    | NoOp
 
 
 toSession : Model -> Session
@@ -217,7 +220,7 @@ update msg model =
         ( LinkClicked urlRequest, _ ) ->
             case urlRequest of
                 Browser.Internal url ->
-                    ( model, Task.perform (GotViewport url) Browser.Dom.getViewport )
+                    ( model, goTo (Url.toString url) )
 
                 Browser.External href ->
                     ( model, Nav.load href )
@@ -238,7 +241,7 @@ update msg model =
                                 Nothing
             in
             ( updateSession page newSession
-            , Nav.pushUrl (Session.navKey (toSession model)) (Url.toString url)
+            , Nav.pushUrl (Session.navKey (toSession model)) url
             )
 
         ( GotRecipeMsg subMsg, Recipe recipe ) ->
@@ -268,9 +271,51 @@ update msg model =
             in
             ( updateSession page newSession, Cmd.none )
 
+        ( KeyPressed key, _ ) ->
+            ( model, keyPressed key model )
+
         _ ->
             -- Disregard messages that arrived for the wrong page
             ( model, Cmd.none )
+
+
+goTo : String -> Cmd Msg
+goTo url =
+    Task.perform (GotViewport url) Browser.Dom.getViewport
+
+
+{-| Vim's keys for moving around, and Linear's for the rest. "gg" is g twice
+-}
+keyPressed : String -> Model -> Cmd Msg
+keyPressed key model =
+    let
+        navKey =
+            Session.navKey (toSession model)
+
+        leaveSearch =
+            Task.attempt (\_ -> NoOp) (Browser.Dom.blur "search-box")
+    in
+    case ( key, model ) of
+        ( "c", _ ) ->
+            goTo (Route.toString Route.NewRecipe)
+
+        ( "e", Recipe { slug } ) ->
+            Route.pushUrl navKey (Route.EditRecipe slug)
+
+        ( "Escape", Recipe _ ) ->
+            Nav.back navKey 1
+
+        ( "Enter", RecipeList _ ) ->
+            leaveSearch
+
+        ( "Escape", RecipeList _ ) ->
+            leaveSearch
+
+        ( _, RecipeList _ ) ->
+            Keys.moveFocus { key = key, among = "main a", rows = True }
+
+        _ ->
+            Keys.moveFocus { key = key, among = "main a, main input[type=checkbox], main [tabindex='0']", rows = False }
 
 
 updateWith :
@@ -319,6 +364,7 @@ subscriptions model =
     in
     Sub.batch
         [ windowResizeSub
+        , Browser.Events.onKeyDown (Decode.map KeyPressed Keys.decoder)
         , modelSubs
         ]
 
