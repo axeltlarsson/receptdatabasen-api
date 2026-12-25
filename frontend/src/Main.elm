@@ -166,9 +166,8 @@ changeRouteTo maybeRoute model =
 
         Just (Route.RecipeList query) ->
             case model of
-                -- Avoid infinite recursion if URL change is in search query for RecipeList
-                RecipeList _ ->
-                    ( model, Cmd.none )
+                RecipeList recipes ->
+                    RecipeList.show query recipes |> updateWith RecipeList GotRecipeListMsg
 
                 _ ->
                     RecipeList.init session query |> updateWith RecipeList GotRecipeListMsg

@@ -1,4 +1,4 @@
-module Page.RecipeList exposing (Model, Msg, Status, init, toSession, update, view)
+module Page.RecipeList exposing (Model, Msg, init, show, toSession, update, view)
 
 import Api
 import Browser.Dom as Dom
@@ -32,7 +32,7 @@ import Loading
 import Palette
 import Recipe exposing (Preview, Recipe)
 import Recipe.Slug as Slug
-import Route
+import Route exposing (Route)
 import Session exposing (Session)
 import Task
 
@@ -42,28 +42,31 @@ import Task
 
 
 type alias Model =
-    { session : Session, recipes : Status (List (Recipe Preview)), query : String }
+    { session : Session
 
-
-type Status recipes
-    = Loading
-    | Loaded recipes
-    | Failed Api.ServerError
+    -- Nothing until the first answer
+    , recipes : Maybe (List (Recipe Preview))
+    , problem : Maybe Api.ServerError
+    , query : String
+    }
 
 
 init : Session -> Maybe String -> ( Model, Cmd Msg )
-init session query =
-    ( { session = session
-      , recipes = Loading
-      , query = Maybe.withDefault "" query
-      }
-    , case query of
-        Nothing ->
-            Recipe.fetchMany LoadedRecipes
+init session maybeQuery =
+    let
+        query =
+            Maybe.withDefault "" maybeQuery
+    in
+    ( { session = session, recipes = Nothing, problem = Nothing, query = query }, fetch query )
 
-        Just q ->
-            search session q
-    )
+
+fetch : String -> Cmd Msg
+fetch query =
+    if query == "" then
+        Recipe.fetchMany (LoadedRecipes query)
+
+    else
+        Recipe.search (LoadedRecipes query) query
 
 
 
@@ -72,35 +75,31 @@ init session query =
 
 view : Model -> { title : String, stickyContent : Element Msg, content : Element Msg }
 view model =
-    case model.recipes of
-        Loading ->
-            { title = "Recept"
-            , stickyContent = Element.none
-            , content = Element.html Loading.animation
-            }
+    { title = "Recept"
+    , stickyContent = Element.none
+    , content =
+        column [ Region.mainContent, spacing 20, width fill, padding 10 ]
+            [ lazy viewSearchBox model.query
+            , case ( model.problem, model.recipes ) of
+                ( Just error, _ ) ->
+                    Api.viewRetry "Kunde inte hämta recepten" ClickedTryAgain error
 
-        Failed err ->
-            { title = "Kunde ej ladda in recept"
-            , stickyContent = Element.none
-            , content =
-                column [ Region.mainContent, spacing 20, width fill, padding 10 ]
-                    [ Api.viewServerError "Kunde ej ladda in recept" err ]
-            }
+                ( Nothing, Nothing ) ->
+                    Element.html Loading.animation
 
-        Loaded recipes ->
-            { title = "Recept"
-            , stickyContent = Element.none
-            , content =
-                column [ Region.mainContent, spacing 20, width fill, padding 10 ]
-                    [ lazy viewSearchBox model
-                    , wrappedRow [ centerX, spacing cardSpacing ]
-                        (List.map viewPreview recipes)
-                    ]
-            }
+                ( Nothing, Just [] ) ->
+                    paragraph [ padding 10 ] [ text ("Inga recept innehåller ”" ++ model.query ++ "”.") ]
+
+                ( Nothing, Just _ ) ->
+                    Element.none
+            , wrappedRow [ centerX, spacing cardSpacing ]
+                (List.map viewPreview (Maybe.withDefault [] model.recipes))
+            ]
+    }
 
 
-viewSearchBox : Model -> Element Msg
-viewSearchBox model =
+viewSearchBox : String -> Element Msg
+viewSearchBox query =
     let
         placeholder =
             Input.placeholder []
@@ -120,12 +119,12 @@ viewSearchBox model =
             , width fill
             ]
             { onChange = SearchQueryEntered
-            , text = model.query
+            , text = query
             , placeholder = Just placeholder
             , label = Input.labelHidden "sök recept"
             }
         , Input.button [ padding 10, Element.alignRight, Region.description "Rensa sökningen" ]
-            { onPress = Just ClearSearch
+            { onPress = Just (SearchQueryEntered "")
             , label = xIcon
             }
         ]
@@ -308,72 +307,78 @@ viewDescription description =
 
 
 type Msg
-    = LoadedRecipes (Result Api.ServerError (List (Recipe Preview)))
+    = -- with what was asked for
+      LoadedRecipes String (Result Api.ServerError (List (Recipe Preview)))
     | SearchQueryEntered String
-    | ClearSearch
+    | ClickedTryAgain
     | SetViewport
 
 
 update : Msg -> Model -> ( Model, Cmd Msg )
 update msg model =
     case msg of
-        LoadedRecipes (Ok recipes) ->
-            let
-                setViewportFromSession session =
-                    Session.viewport session
-                        |> Maybe.map
-                            (\{ viewport } ->
-                                [ Task.perform (\_ -> SetViewport) (Dom.setViewport viewport.x viewport.y) ]
-                            )
-                        |> Maybe.withDefault []
-                        |> Cmd.batch
-            in
-            ( { model | recipes = Loaded recipes }
-            , setViewportFromSession model.session
-            )
+        LoadedRecipes query result ->
+            if query /= model.query then
+                -- a late answer to an earlier search
+                ( model, Cmd.none )
 
-        LoadedRecipes (Err error) ->
-            case error of
-                Api.Unauthorized ->
-                    ( model
-                    , Route.Login
-                        (if model.query == "" then
-                            Nothing
-
-                         else
-                            Just (Route.RecipeList (Just model.query))
-                        )
-                        |> Route.pushUrl (Session.navKey (toSession model))
-                    )
-
-                _ ->
-                    ( { model | recipes = Failed error }, Cmd.none )
-
-        SearchQueryEntered "" ->
-            ( { model | query = "" }, Recipe.fetchMany LoadedRecipes )
+            else
+                loaded result model
 
         SearchQueryEntered query ->
-            ( { model | query = query }, search model.session query )
+            -- `show` fetches when the address has changed
+            ( { model | query = query }, Route.replaceUrl (Session.navKey model.session) (route query) )
 
-        ClearSearch ->
-            ( { model | query = "" }
-            , Cmd.batch
-                [ Recipe.fetchMany LoadedRecipes
-                , Route.replaceUrl (Session.navKey (toSession model)) (Route.RecipeList Nothing)
-                ]
-            )
+        ClickedTryAgain ->
+            ( { model | problem = Nothing }, fetch model.query )
 
         SetViewport ->
             ( model, Cmd.none )
 
 
-search : Session -> String -> Cmd Msg
-search session query =
-    Cmd.batch
-        [ Route.RecipeList (Just query)
-            |> Route.replaceUrl (Session.navKey session)
-        , Recipe.search LoadedRecipes query
-        ]
+loaded : Result Api.ServerError (List (Recipe Preview)) -> Model -> ( Model, Cmd Msg )
+loaded result model =
+    case result of
+        Ok recipes ->
+            ( { model | recipes = Just recipes, problem = Nothing }
+            , case ( model.recipes, Session.viewport model.session ) of
+                ( Nothing, Just { viewport } ) ->
+                    setViewport viewport.x viewport.y
+
+                _ ->
+                    Cmd.none
+            )
+
+        Err Api.Unauthorized ->
+            ( model, Route.pushUrl (Session.navKey model.session) (Route.Login (Just (route model.query))) )
+
+        Err error ->
+            ( { model | problem = Just error }, Cmd.none )
+
+
+{-| When the list is already open
+-}
+show : Maybe String -> Model -> ( Model, Cmd Msg )
+show maybeQuery model =
+    let
+        query =
+            Maybe.withDefault "" maybeQuery
+    in
+    ( { model | query = query }, Cmd.batch [ fetch query, setViewport 0 0 ] )
+
+
+setViewport : Float -> Float -> Cmd Msg
+setViewport x y =
+    Task.perform (\_ -> SetViewport) (Dom.setViewport x y)
+
+
+route : String -> Route
+route query =
+    if query == "" then
+        Route.RecipeList Nothing
+
+    else
+        Route.RecipeList (Just query)
 
 
 toSession : Model -> Session
