@@ -255,7 +255,7 @@ viewHeader title tags description imageUrl device =
     else
         row [ width fill, Border.glow Palette.lightGrey 0.5 ]
             [ column [ height (fill |> Element.minimum 400), width fill, alignBottom, spacing 20, paddingXY (paddingPx device) 20 ]
-                [ paragraph [ Font.size Palette.xxLarge, Font.heavy ] [ text title ]
+                [ paragraph (Palette.wrapTitle ++ [ Font.size Palette.xxLarge, Font.heavy ]) [ text title ]
                 , viewTags tags
                 , viewDescription description
                 ]
@@ -278,11 +278,13 @@ floorFade =
 viewTitle : String -> Element Msg
 viewTitle title =
     paragraph
-        [ Font.size Palette.xxLarge
-        , Font.color Palette.white
-        , Palette.textShadow
-        , width (fill |> Element.maximum 800)
-        ]
+        (Palette.wrapTitle
+            ++ [ Font.size Palette.xxLarge
+               , Font.color Palette.white
+               , Palette.textShadow
+               , width (fill |> Element.maximum 800)
+               ]
+        )
         [ text title ]
 
 

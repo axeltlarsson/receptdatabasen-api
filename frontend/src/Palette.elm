@@ -3,6 +3,7 @@ module Palette exposing (..)
 import Element exposing (rgb255, rgba255)
 import Element.Border as Border
 import Element.Font as Font
+import Html.Attributes
 
 
 {-|
@@ -130,6 +131,16 @@ xxLarge =
 textShadow : Element.Attribute msg
 textShadow =
     Font.shadow { offset = ( 0, 1 ), blur = 1, color = black }
+
+
+{-| For titles: lines of about equal length, and a word that's too long, such as a web address, breaks instead of
+widening the page
+-}
+wrapTitle : List (Element.Attribute msg)
+wrapTitle =
+    [ Element.htmlAttribute <| Html.Attributes.style "text-wrap" "balance"
+    , Element.htmlAttribute <| Html.Attributes.style "overflow-wrap" "anywhere"
+    ]
 
 
 edges =
