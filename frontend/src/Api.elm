@@ -1,4 +1,4 @@
-module Api exposing (ServerError(..), errorFromString, expectJsonWithBody, viewServerError)
+module Api exposing (ServerError(..), errorFromString, expectJsonWithBody, explain, viewServerError)
 
 import Element exposing (Element, alignTop, column, el, fill, paragraph, row, spacing, text, width)
 import Element.Font as Font
@@ -105,6 +105,9 @@ explain error =
 
         Error (OtherHttpError Http.Timeout _) ->
             ( "Servern svarade inte i tid.", "" )
+
+        Error (OtherHttpError (Http.BadStatus 413) _) ->
+            ( "Filen är för stor.", "" )
 
         Error (OtherHttpError (Http.BadStatus code) body) ->
             ( "Något gick fel på servern.", String.fromInt code ++ " " ++ Maybe.withDefault "" body )

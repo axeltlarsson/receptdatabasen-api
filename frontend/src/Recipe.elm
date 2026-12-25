@@ -267,7 +267,9 @@ uploadImage idx file toMsg =
     Http.request
         { url = "/images/upload"
         , method = "POST"
-        , timeout = Just 30000 -- ms = 5 seconds
+
+        -- five minutes: photos can be 10 MB, and the connection slow
+        , timeout = Just 300000
         , tracker = Just ("image" ++ String.fromInt idx)
         , headers = []
         , body = Http.fileBody file
