@@ -101,31 +101,25 @@ view model =
 viewSearchBox : String -> Element Msg
 viewSearchBox query =
     let
-        placeholder =
-            Input.placeholder []
-                (row []
-                    [ --FeatherIcons.search |> FeatherIcons.toHtml [] |> Element.html
-                      text " Sök recept"
-                    ]
-                )
-
-        xIcon =
-            FeatherIcons.x |> FeatherIcons.toHtml [] |> Element.html
+        icon =
+            FeatherIcons.toHtml [] >> Element.html >> el [ padding 12, Font.color Palette.grey ]
     in
-    row [ Border.width 1, Border.rounded 3, Border.color Palette.lightGrey, width fill ]
-        [ Input.search
+    row [ Border.width 1, Border.rounded 6, Border.color Palette.lightGrey, width fill ]
+        [ icon FeatherIcons.search
+        , Input.search
             [ Element.htmlAttribute (Html.Attributes.attribute "id" "search-box")
             , Border.width 0
+            , Element.paddingXY 4 12
             , width fill
             ]
             { onChange = SearchQueryEntered
             , text = query
-            , placeholder = Just placeholder
+            , placeholder = Just (Input.placeholder [] (text "Sök recept"))
             , label = Input.labelHidden "sök recept"
             }
-        , Input.button [ padding 10, Element.alignRight, Region.description "Rensa sökningen" ]
+        , Input.button [ Region.description "Rensa sökningen" ]
             { onPress = Just (SearchQueryEntered "")
-            , label = xIcon
+            , label = icon FeatherIcons.x
             }
         ]
 
@@ -182,9 +176,9 @@ viewPreview recipe =
         , height <| Element.px 400
         , Palette.cardShadow1
         , Palette.cardShadow2
-        , Border.rounded 2
+        , Border.rounded 6
         ]
-        [ Element.link [ height fill, width fill ]
+        [ Element.link [ height fill, width fill, Border.rounded 6, Element.clip ]
             { url = Route.toString (Route.Recipe title)
             , label =
                 column [ height fill, width fill ]
@@ -205,11 +199,11 @@ viewHeader title imageUrl =
                     [ Html.Attributes.attribute "loading" "lazy"
                     , Html.Attributes.src url
                     , Html.Attributes.alt ""
-                    , Html.Attributes.attribute "style" "width: 100%; height: 100%; object-fit: cover; border-radius: 2px"
+                    , Html.Attributes.attribute "style" "width: 100%; height: 100%; object-fit: cover"
                     ]
                     []
     in
-    column [ width fill, height fill, Border.rounded 2 ]
+    column [ width fill, height fill ]
         [ Element.el
             [ width fill
             , height fill

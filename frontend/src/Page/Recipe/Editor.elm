@@ -162,7 +162,7 @@ viewWork saving work =
 viewProblem : ServerError -> Element Msg
 viewProblem error =
     if Api.httpStatus error == Just 409 then
-        paragraph [ Font.color Palette.red, Region.announce ] [ text "Det finns redan ett recept som heter så. Byt titel och spara igen." ]
+        paragraph [ Font.color Palette.danger, Region.announce ] [ text "Det finns redan ett recept som heter så. Byt titel och spara igen." ]
 
     else
         Api.viewServerError "Receptet är inte sparat, men utkastet finns kvar" error
@@ -173,7 +173,7 @@ viewNotice work =
     let
         box description action label =
             el [ width fill, padding 10 ] <|
-                column [ width fill, spacing 10, padding 10, Border.rounded 2, Background.color Palette.lavenderBlush ]
+                column [ width fill, spacing 10, padding 10, Border.rounded 6, Background.color Palette.tint ]
                     [ paragraph [] [ text description ]
                     , Input.button [ Font.underline, Element.paddingXY 0 10 ] { onPress = Just action, label = text label }
                     ]

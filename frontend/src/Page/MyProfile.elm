@@ -162,7 +162,7 @@ viewProfile profileStatus =
             column
                 [ Border.glow Palette.lightGrey 0.5
                 , Background.color Palette.white
-                , Border.rounded 2
+                , Border.rounded 6
                 , paddingEach { left = 0, right = 0, top = 5, bottom = 5 }
                 , centerX
                 , spacing 5
@@ -182,7 +182,7 @@ viewProfile profileStatus =
 viewLogoutButton : Element Msg
 viewLogoutButton =
     Input.button
-        (Palette.button Palette.blush)
+        (Palette.quietButton Palette.nearBlack)
         { onPress = Just LogoutBtnPressed, label = row [ spacing 10 ] [ wrapIcon FeatherIcons.logOut, text "Logga ut" ] }
 
 
@@ -287,7 +287,7 @@ viewResponsiveTable device zone passkeys =
     column
         [ Border.glow Palette.lightGrey 0.5
         , Background.color Palette.white
-        , Border.rounded 2
+        , Border.rounded 6
         , paddingEach { left = 0, right = 0, top = 5, bottom = 5 }
         , Font.color Palette.nearBlack
         , width fill
@@ -338,7 +338,7 @@ viewPasskeyCreation passkeySupport =
         Supported ->
             row [ Element.alignTop ]
                 [ Input.button
-                    (width fill :: Palette.button Palette.green)
+                    (width fill :: Palette.button Palette.action)
                     { onPress = Just CreatePasskeyPressed
                     , label = row [] [ createIcon, text "Skapa en ny passkey" ]
                     }
@@ -365,8 +365,8 @@ viewPasskeyCreation passkeySupport =
         RegistrationCompleteLoaded _ ->
             row
                 [ Border.width 1
-                , Border.rounded 2
-                , Border.color Palette.darkGrey
+                , Border.rounded 6
+                , Border.color Palette.lightGrey
                 , padding 10
                 ]
                 [ wrapIcon FeatherIcons.check, text " Passkey skapad!" ]
@@ -381,7 +381,7 @@ viewPasskeyAuthentication auth =
         NotRequested ->
             row []
                 [ Input.button
-                    (width fill :: Palette.button Palette.green)
+                    (width fill :: Palette.quietButton Palette.nearBlack)
                     { onPress = Just AuthPasskeyPressed
                     , label = row [] [ wrapIcon FeatherIcons.key, text "Autentisera med passkey" ]
                     }
@@ -411,8 +411,8 @@ viewPasskeyAuthentication auth =
         AuthCompleteLoaded _ ->
             row
                 [ Border.width 1
-                , Border.rounded 2
-                , Border.color Palette.darkGrey
+                , Border.rounded 6
+                , Border.color Palette.lightGrey
                 , padding 9
                 ]
                 [ wrapIcon FeatherIcons.check, text " Autentisering lyckades!" ]

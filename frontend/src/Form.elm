@@ -32,7 +32,7 @@ viewValidationError active input theValidator =
                 Element.none
 
             Err ( err, _ ) ->
-                paragraph [ Font.color Palette.red, Region.announce ] [ text err ]
+                paragraph [ Font.color Palette.danger, Region.announce ] [ text err ]
 
     else
         Element.none
@@ -59,8 +59,8 @@ errorBorder active input theValidator =
     in
     if active && fieldIsInvalid then
         [ Border.width 1
-        , Border.rounded 2
-        , Border.color Palette.red
+        , Border.rounded 6
+        , Border.color Palette.danger
         ]
 
     else

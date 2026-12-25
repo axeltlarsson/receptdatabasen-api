@@ -304,9 +304,9 @@ viewTags tags =
     let
         viewTag tag =
             el
-                [ Background.color Palette.lavenderBlush
+                [ Background.color Palette.tint
                 , Font.color Palette.nearBlack
-                , Border.rounded 2
+                , Border.rounded 6
                 , padding 10
                 ]
                 (text tag)
@@ -373,21 +373,21 @@ viewAddToShoppingList listanExportStatus =
     case listanExportStatus of
         NotStarted ->
             Input.button
-                (Palette.button Palette.blush)
+                (Palette.button Palette.action)
                 { onPress = Just ClickedAddToShoppingList
                 , label = row [ spacing 10 ] [ wrapIcon FeatherIcons.shoppingCart, text "Lägg till i listan" ]
                 }
 
         AwaitingExport ->
             Input.button
-                (Palette.button Palette.blush)
+                (Palette.button Palette.action)
                 { onPress = Nothing
                 , label = row [ spacing 10 ] [ wrapIcon FeatherIcons.loader, text "Lägger till i listan..." ]
                 }
 
         ExportedList name ->
             row
-                (spacing 10 :: Palette.button Palette.green)
+                (spacing 10 :: Palette.button Palette.action)
                 [ wrapIcon FeatherIcons.check, row [] [ text "Tillagd i listan ", el [ Font.italic ] (text name), text " ✨" ] ]
 
         ExportFailed err ->
@@ -405,14 +405,14 @@ viewPortions scaledPortions portions =
     let
         decrementButton =
             Input.button
-                [ Border.rounded 22, padding 9, Region.description "Färre portioner" ]
+                [ Border.rounded 22, padding 9, Font.color Palette.action, Region.description "Färre portioner" ]
                 { onPress = Just DecrementPortions
                 , label = wrapIcon FeatherIcons.minusCircle
                 }
 
         incrementButton =
             Input.button
-                [ Border.rounded 22, padding 9, Region.description "Fler portioner" ]
+                [ Border.rounded 22, padding 9, Font.color Palette.action, Region.description "Fler portioner" ]
                 { onPress = Just IncrementPortions
                 , label = wrapIcon FeatherIcons.plusCircle
                 }
@@ -469,39 +469,38 @@ viewMarkdown scale alwaysTaskList contents checkboxStatus =
 viewButtons : Deletion -> Element Msg
 viewButtons deletion =
     let
-        button color icon label onPress =
-            Input.button
-                (Palette.button color)
+        button style icon label onPress =
+            Input.button style
                 { onPress = onPress
                 , label = row [ spacing 10 ] [ wrapIcon icon, text label ]
                 }
 
         editButton =
-            button (Element.rgb255 247 146 86) FeatherIcons.edit "Ändra" (Just ClickedEdit)
+            button (Palette.quietButton Palette.nearBlack) FeatherIcons.edit "Ändra" (Just ClickedEdit)
 
-        redButton =
-            button Palette.pictorialCarmine
+        deleteButton =
+            button (Palette.quietButton Palette.danger) FeatherIcons.trash "Radera" (Just ClickedDelete)
 
         buttons =
-            wrappedRow [ spacing 20 ]
+            wrappedRow [ spacing 10 ]
     in
     case deletion of
         NotDeleting ->
-            buttons [ editButton, redButton FeatherIcons.trash "Radera" (Just ClickedDelete) ]
+            buttons [ editButton, deleteButton ]
 
         AskingToDelete ->
             buttons
                 [ editButton
-                , button Palette.grey FeatherIcons.x "Avbryt" (Just ClickedCancelDelete)
-                , redButton FeatherIcons.alertTriangle "Radera för gott" (Just ClickedConfirmedDelete)
+                , button (Palette.quietButton Palette.nearBlack) FeatherIcons.x "Avbryt" (Just ClickedCancelDelete)
+                , button (Palette.button Palette.danger) FeatherIcons.alertTriangle "Radera för gott" (Just ClickedConfirmedDelete)
                 ]
 
         Deleting ->
-            buttons [ editButton, redButton FeatherIcons.loader "Raderar..." Nothing ]
+            buttons [ editButton, button (Palette.button Palette.danger) FeatherIcons.loader "Raderar..." Nothing ]
 
         DeletionFailed error ->
             column [ width fill, spacing 20 ]
-                [ buttons [ editButton, redButton FeatherIcons.trash "Radera" (Just ClickedDelete) ]
+                [ buttons [ editButton, deleteButton ]
                 , Api.viewServerError "Receptet är inte raderat" error
                 ]
 

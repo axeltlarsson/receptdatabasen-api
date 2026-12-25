@@ -1,56 +1,36 @@
 module Palette exposing (..)
 
-import Element exposing (rgb255, rgba255)
+import Element exposing (rgb255)
 import Element.Background as Background
 import Element.Border as Border
 import Element.Font as Font
 import Html.Attributes
 
 
-{-|
-
-    from <https://coolors.co/8be1d8-454851-fceff9-db5375-b95f89>
-
+{-| The most important thing to do on a page, and links
 -}
-middleBlueGreen : Element.Color
-middleBlueGreen =
-    rgb255 139 225 216
+action : Element.Color
+action =
+    rgb255 11 125 115
 
 
-charcoal : Element.Color
-charcoal =
-    rgb255 69 72 81
-
-
-lavenderBlush : Element.Color
-lavenderBlush =
-    rgb255 252 239 249
-
-
-blush : Element.Color
-blush =
-    rgb255 219 83 117
-
-
-pictorialCarmine : Element.Color
-pictorialCarmine =
+{-| Errors, and what can't be undone
+-}
+danger : Element.Color
+danger =
     rgb255 185 39 76
 
 
-mulberry : Element.Color
-mulberry =
-    rgb255 185 95 137
+{-| Behind tags and notices
+-}
+tint : Element.Color
+tint =
+    rgb255 251 239 246
 
 
-
-{--
-  - Colours
-  --}
-
-
-black : Element.Color
-black =
-    rgb255 0 0 0
+nearBlack : Element.Color
+nearBlack =
+    rgb255 26 17 16
 
 
 grey : Element.Color
@@ -63,34 +43,14 @@ lightGrey =
     rgb255 220 220 220
 
 
-darkGrey : Element.Color
-darkGrey =
-    rgb255 205 205 205
-
-
-nearBlack : Element.Color
-nearBlack =
-    rgb255 26 17 16
-
-
 white : Element.Color
 white =
     rgb255 255 255 255
 
 
-red : Element.Color
-red =
-    rgb255 255 0 0
-
-
-green : Element.Color
-green =
-    rgba255 50 224 196 1
-
-
-orange : Element.Color
-orange =
-    rgb255 255 127 0
+black : Element.Color
+black =
+    rgb255 0 0 0
 
 
 
@@ -136,12 +96,19 @@ textShadow =
 
 button : Element.Color -> List (Element.Attribute msg)
 button color =
-    [ Background.color color
-    , Border.rounded 3
-    , Element.padding 10
-    , Font.color white
-    , Element.mouseOver [ Border.glow lightGrey 3 ]
-    ]
+    Background.color color :: Border.color color :: Font.color white :: buttonShape
+
+
+{-| For what isn't the most important thing to do
+-}
+quietButton : Element.Color -> List (Element.Attribute msg)
+quietButton color =
+    Border.color lightGrey :: Font.color color :: Element.mouseOver [ Border.color color ] :: buttonShape
+
+
+buttonShape : List (Element.Attribute msg)
+buttonShape =
+    [ Border.width 1, Border.rounded 6, Element.paddingXY 16 12, Font.regular ]
 
 
 {-| For titles: lines of about equal length, and a word that's too long, such as a web address, breaks instead of
