@@ -8,7 +8,7 @@ as $$
               jsonb_build_object(
                 'url', img->>'url',
                 'url1600', utils.generate_signed_image_url('/images', img->>'url', 1600),
-                'url1496', utils.generate_signed_image_url('/images', img->>'url', 1496),
+                'urlCard', utils.generate_signed_image_url('/images', img->>'url', 1120),
                 'url700', utils.generate_signed_image_url('/public-images', img->>'url', 700)
               )
             )

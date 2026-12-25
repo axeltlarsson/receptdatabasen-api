@@ -26,10 +26,23 @@ with subtest("recipes can be read and found"):
     )
     assert found, "nothing found"
 
-with subtest("a photo can be uploaded"):
-    server.succeed(
-        f"{curl} --header 'Content-Type: image/png' --data-binary @{photo} http://localhost:8081/images/upload"
-    )
+with subtest("a photo can be uploaded, and shown in a suitable size"):
+    image = json.loads(
+        server.succeed(
+            f"{curl} --header 'Content-Type: image/png' --data-binary @{photo} http://localhost:8081/images/upload"
+        )
+    )["image"]
+    data = json.dumps({"images": [{"url": image["url"]}]})
+    recipe = json.loads(
+        server.succeed(
+            f"{curl} --request PATCH --header 'Prefer: return=representation' --json '{data}' '{rest}/recipes?title=eq.Fl%C3%A4skpannkaka%20i%20ugn'"
+        )
+    )[0]
+    shown = f"http://localhost:8081{recipe['images'][0]['urlCard']}"
+    for kind in ["avif", "jpeg"]:
+        assert f"image/{kind}" == server.succeed(
+            f"{curl} --header 'Accept: image/{kind}' --output /dev/null --write-out '%{{content_type}}' {shown}"
+        )
 
 with subtest("ingredients can be sent to the shopping list"):
     server.wait_for_open_port(9000, timeout=30)

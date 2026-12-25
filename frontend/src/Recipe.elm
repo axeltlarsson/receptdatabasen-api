@@ -58,13 +58,13 @@ type alias Metadata =
 
 {-| An image has two useful cryptographically signed url:s for the FE
 
-  - url1496: 1496px wide image (e.g. /images/{signature}/1496/{filename}.jpeg)
+  - urlCard: as wide as the list needs (e.g. /images/{signature}/1120/{filename}.jpeg)
   - url1600: 1600px wide image (e.g. /images/{signature}/1600/{filename}.jpeg)
     And the original file name called `url`
 
 -}
 type alias Image =
-    { url1496 : String, url1600 : String, url : String }
+    { urlCard : String, url1600 : String, url : String }
 
 
 type Preview
@@ -120,7 +120,7 @@ metadataDecoder =
         (field "images" <|
             Decode.list <|
                 Decode.map3 Image
-                    (Decode.field "url1496" <| string)
+                    (Decode.field "urlCard" <| string)
                     (Decode.field "url1600" <| string)
                     (Decode.field "url" <| string)
         )

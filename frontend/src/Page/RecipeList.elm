@@ -126,9 +126,6 @@ viewSearchBox query =
 
 imageWidths : { min : Int, max : Int }
 imageWidths =
-    -- N.B! the server needs to send the appropriate signed image URL
-    -- in this case based on the width of 1496, if you change this
-    -- you need to change the size param to calculate_signature on the PostgREST server
     let
         pagePadding =
             10
@@ -168,7 +165,7 @@ viewPreview recipe =
 
         imageUrl =
             List.head images
-                |> Maybe.map .url1496
+                |> Maybe.map .urlCard
     in
     lazy2 column
         [ width (fill |> Element.maximum imageWidths.max)
