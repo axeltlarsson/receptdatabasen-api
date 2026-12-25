@@ -5,7 +5,6 @@
     flake-parts.url = "github:hercules-ci/flake-parts";
     process-compose-flake.url = "github:Platonic-Systems/process-compose-flake";
     services-flake.url = "github:juspay/services-flake";
-    nix-filter.url = "github:numtide/nix-filter";
   };
 
   outputs =
@@ -15,13 +14,11 @@
       flake-parts,
       services-flake,
       process-compose-flake,
-      nix-filter,
     }:
     flake-parts.lib.mkFlake { inherit inputs; } {
       imports = [ process-compose-flake.flakeModule ];
       systems = [
         "x86_64-linux"
-        "x86_64-darwin"
         "aarch64-linux"
         "aarch64-darwin"
       ];
@@ -36,7 +33,7 @@
         }:
         let
           # For integration tests we create a python env with the necessary dependencies
-          py-pkgs = pkgs.python311Packages;
+          py-pkgs = pkgs.python3Packages;
 
           soft-webauthn = py-pkgs.buildPythonPackage rec {
             pname = "soft-webauthn";
@@ -46,15 +43,17 @@
               sha256 = "sha256-6WUTNC5pu/3lpgrcsDqw1WLXDV0uIO5yA/z7308bBtA=";
             };
             doCheck = false;
-            # format = "pyproject";
-            propagatedBuildInputs = with py-pkgs; [
+            pyproject = true;
+            build-system = [ py-pkgs.setuptools ];
+            pythonRelaxDeps = [ "fido2" ];
+            dependencies = with py-pkgs; [
               cryptography
               fido2
             ];
 
             pythonImportsCheck = [ "soft_webauthn" ];
           };
-          pythonEnv = pkgs.python311.withPackages (ps: [
+          pythonEnv = pkgs.python3.withPackages (ps: [
             ps.requests
             ps.pytest
             ps.webauthn
@@ -71,10 +70,18 @@
             text = pkgs.lib.strings.fileContents ./scripts/import_prod_db.sh;
           };
 
+          # one of geos's tests fails on a Mac
+          pgcli =
+            (pkgs.python3Packages.overrideScope (
+              _: prev: {
+                shapely = prev.shapely.override { geos = pkgs.geos.overrideAttrs { doCheck = false; }; };
+              }
+            )).pgcli;
+
           db = pkgs.writeShellApplication {
             name = "db";
             runtimeInputs = [
-              pkgs.pgcli
+              pgcli
               pkgs.pspg
             ];
             text = ''
@@ -98,14 +105,7 @@
           };
 
           frontend-dev-shell = pkgs.callPackage ./frontend/shell.nix { };
-          frontend-dist =
-            (pkgs.callPackage ./frontend/default.nix {
-              inherit (pkgs) cacert;
-              elm = pkgs.elmPackages.elm;
-              elm-test = pkgs.elmPackages.elm-test;
-              uglify-js = pkgs.nodePackages.uglify-js;
-              nix-filter = nix-filter.lib;
-            }).frontend;
+          frontend-dist = pkgs.callPackage ./frontend { };
 
           openresty-dev-shell = pkgs.callPackage ./openresty/shell.nix { };
           openresty-package = pkgs.callPackage ./openresty/default.nix { frontendHtml = frontend-dist; };
@@ -124,7 +124,7 @@
             '';
           };
 
-          nixfmt = pkgs.nixfmt-rfc-style;
+          nixfmt = pkgs.nixfmt;
         in
         {
           devShells.default = pkgs.mkShell {
@@ -180,8 +180,7 @@
 
           formatter = nixfmt;
 
-          # TODO: can probably do pkgs.nixosTest directly
-          checks.default = nixpkgs.legacyPackages."${system}".nixosTest {
+          checks.default = pkgs.testers.nixosTest {
             name = "Integration test of the NixOS module";
             nodes = {
               server =
@@ -213,7 +212,7 @@
           };
 
           # run the ci script as a check
-          checks.ci = pkgs.runCommandNoCC "ci" { } ''
+          checks.ci = pkgs.runCommand "ci" { } ''
             # checks expects an out path , so we need to create it explicitly
             mkdir -p $out
 
