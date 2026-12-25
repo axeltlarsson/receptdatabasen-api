@@ -1,4 +1,4 @@
-FROM openresty/openresty:1.27.1.1-0-noble
+FROM openresty/openresty:1.27.1.2-13-noble
 
 # Install runtime dependencies
 RUN DEBIAN_FRONTEND=noninteractive \
