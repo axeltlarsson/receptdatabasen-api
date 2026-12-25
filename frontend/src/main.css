@@ -76,6 +76,20 @@ easy-mde > textarea {
   width: 100% !important;
 }
 
+/* elm-ui's paragraphs */
+.s.p {
+  text-wrap: pretty;
+}
+
+/* Only words too long for a phone */
+@supports (hyphenate-limit-chars: 17) {
+  h1,
+  h2 {
+    hyphens: auto;
+    hyphenate-limit-chars: 17 4 4;
+  }
+}
+
 /* elm-ui shows focus faintly, and not at all on links */
 a:focus-visible,
 [role='button']:focus-visible,
