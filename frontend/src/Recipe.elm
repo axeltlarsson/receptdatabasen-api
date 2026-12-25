@@ -1,9 +1,9 @@
 module Recipe exposing
     ( Full
-    , UploadedImageUrl(..)
     , Metadata
     , Preview
     , Recipe(..)
+    , UploadedImageUrl(..)
     , contents
     , create
     , delete
@@ -60,11 +60,11 @@ type alias Metadata =
 
   - url1496: 1496px wide image (e.g. /images/{signature}/1496/{filename}.jpeg)
   - url1600: 1600px wide image (e.g. /images/{signature}/1600/{filename}.jpeg)
-  And the original file name called `url`
+    And the original file name called `url`
 
 -}
 type alias Image =
-    { url1496 : String, url1600 : String, url: String }
+    { url1496 : String, url1600 : String, url : String }
 
 
 type Preview
@@ -170,10 +170,15 @@ restUrl queryParams =
     Url.Builder.crossOrigin "/rest" [ "recipes" ] queryParams
 
 
+recipeUrl : Slug -> String
+recipeUrl recipeSlug =
+    restUrl [ Url.Builder.string "title" ("eq." ++ Slug.toString recipeSlug) ]
+
+
 fetch : Slug -> (Result ServerError (Recipe Full) -> msg) -> Cmd msg
 fetch recipeSlug toMsg =
     Http.request
-        { url = restUrl [ Url.Builder.string "title" "eq." ] ++ Slug.toString recipeSlug
+        { url = recipeUrl recipeSlug
         , method = "GET"
         , timeout = Just 30000 -- ms = 5 seconds
         , tracker = Nothing
@@ -215,7 +220,7 @@ search toMsg query =
 delete : Slug -> (Result ServerError () -> msg) -> Cmd msg
 delete recipeSlug toMsg =
     Http.request
-        { url = restUrl [ Url.Builder.string "title" "eq." ] ++ Slug.toString recipeSlug
+        { url = recipeUrl recipeSlug
         , method = "DELETE"
         , timeout = Just 30000 -- ms = 5 seconds
         , tracker = Nothing
@@ -244,7 +249,7 @@ create jsonForm toMsg =
 edit : Slug -> Encode.Value -> (Result ServerError (Recipe Full) -> msg) -> Cmd msg
 edit recipeSlug jsonForm toMsg =
     Http.request
-        { url = restUrl [ Url.Builder.string "title" "eq." ] ++ Slug.toString recipeSlug
+        { url = recipeUrl recipeSlug
         , method = "PATCH"
         , timeout = Just 30000 -- ms = 5 seconds
         , tracker = Nothing

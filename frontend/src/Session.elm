@@ -16,7 +16,6 @@ import Browser.Navigation as Nav
 import Element exposing (classifyDevice)
 import Recipe exposing (Full, Recipe)
 import Recipe.Slug as Slug exposing (Slug)
-import Url
 
 
 type Session
@@ -109,11 +108,7 @@ viewport session =
 
 matchingSlug : Slug -> Recipe Full -> Maybe (Recipe Full)
 matchingSlug slug recipe_ =
-    let
-        slugDecoded =
-            Maybe.withDefault "" <| Url.percentDecode <| Slug.toString slug
-    in
-    if Slug.toString (Recipe.slug recipe_) == slugDecoded then
+    if Recipe.slug recipe_ == slug then
         Just
             recipe_
 
