@@ -178,7 +178,8 @@ navbarLink page route description linkContent =
     let
         activeAttrs =
             if isActive page route then
-                [ Font.underline
+                [ Border.innerShadow { offset = ( 0, -3 ), size = 0, blur = 0, color = Palette.nearBlack }
+                , Element.htmlAttribute <| Html.Attributes.attribute "aria-current" "page"
                 ]
 
             else
