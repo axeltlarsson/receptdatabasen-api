@@ -1,6 +1,7 @@
 import './main.css';
 import './hourglass_loader.css';
 import './fonts.css';
+import './motion.css';
 import './keep-awake';
 import { Elm } from './elm-bridge';
 
