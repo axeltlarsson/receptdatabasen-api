@@ -229,7 +229,14 @@ update msg model =
         ( GotViewport url viewport, page ) ->
             let
                 newSession =
-                    Session.updateViewport (toSession model) viewport
+                    Session.updateViewport (toSession model) <|
+                        case page of
+                            -- for coming back to the same place in the list
+                            RecipeList _ ->
+                                Just viewport
+
+                            _ ->
+                                Nothing
             in
             ( updateSession page newSession
             , Nav.pushUrl (Session.navKey (toSession model)) (Url.toString url)
