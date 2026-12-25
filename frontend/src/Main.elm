@@ -296,8 +296,8 @@ subscriptions model =
                 NotFound _ ->
                     Sub.none
 
-                Recipe _ ->
-                    Sub.none
+                Recipe recipe ->
+                    Sub.map GotRecipeMsg (Recipe.subscriptions recipe)
 
                 RecipeList _ ->
                     Sub.none
