@@ -92,7 +92,7 @@ view model =
             , content =
                 column [ Region.mainContent, spacing 20, width fill, padding 10 ]
                     [ lazy viewSearchBox model
-                    , wrappedRow [ centerX, spacing 10 ]
+                    , wrappedRow [ centerX, spacing cardSpacing ]
                         (List.map viewPreview recipes)
                     ]
             }
@@ -149,6 +149,20 @@ imageWidths =
     }
 
 
+cardSpacing : Int
+cardSpacing =
+    10
+
+
+{-| Element.minimum, but never wider than the screen. The spacing is a margin on the cards, so it doesn't count
+-}
+cardMinWidth : Element.Attribute msg
+cardMinWidth =
+    Element.htmlAttribute <|
+        Html.Attributes.style "min-width"
+            ("min(100% - " ++ String.fromInt cardSpacing ++ "px, " ++ String.fromInt imageWidths.min ++ "px)")
+
+
 viewPreview : Recipe Preview -> Element Msg
 viewPreview recipe =
     let
@@ -163,7 +177,8 @@ viewPreview recipe =
                 |> Maybe.map .url1496
     in
     lazy2 column
-        [ width (fill |> Element.maximum imageWidths.max |> Element.minimum imageWidths.min)
+        [ width (fill |> Element.maximum imageWidths.max)
+        , cardMinWidth
         , height <| Element.px 400
         , Palette.cardShadow1
         , Palette.cardShadow2
@@ -208,12 +223,14 @@ viewHeader title imageUrl =
                 ]
                 (column [ Element.alignBottom ]
                     [ paragraph
-                        [ Font.medium
-                        , Font.color Palette.white
-                        , Palette.textShadow
-                        , Font.size Palette.medium
-                        , padding 20
-                        ]
+                        (Palette.wrapTitle
+                            ++ [ Font.medium
+                               , Font.color Palette.white
+                               , Palette.textShadow
+                               , Font.size Palette.medium
+                               , padding 20
+                               ]
+                        )
                         [ text title ]
                     ]
                 )
