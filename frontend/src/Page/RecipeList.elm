@@ -124,7 +124,7 @@ viewSearchBox model =
             , placeholder = Just placeholder
             , label = Input.labelHidden "sök recept"
             }
-        , Input.button [ padding 10, Element.alignRight ]
+        , Input.button [ padding 10, Element.alignRight, Region.description "Rensa sökningen" ]
             { onPress = Just ClearSearch
             , label = xIcon
             }
@@ -230,7 +230,8 @@ viewHeader title imageUrl =
                 (column [ Element.alignBottom ]
                     [ paragraph
                         (Palette.wrapTitle
-                            ++ [ Font.medium
+                            ++ [ Region.heading 2
+                               , Font.medium
                                , Font.color Palette.white
                                , Palette.textShadow
                                , Font.size Palette.medium

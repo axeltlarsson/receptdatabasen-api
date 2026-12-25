@@ -26,7 +26,8 @@ import Element.Font as Font
 import Element.Lazy exposing (lazy3)
 import Element.Region as Region
 import FeatherIcons
-import Palette
+import Html.Attributes
+import Palette exposing (edges)
 import Route exposing (Route)
 import Session exposing (Session)
 
@@ -57,10 +58,13 @@ view page session { title, stickyContent, content } =
             , Font.color Palette.nearBlack
             , Font.size Palette.normal
             , width fill
-            , Element.inFront (lazy3 viewHeader page device stickyContent)
             ]
-            (column [ Element.paddingXY 0 (headerHeight + 10), width (fill |> maximum maxPageWidth), Element.centerX ]
-                [ content ]
+            -- first in the page, so that Tab reaches it before the recipes
+            (column [ width fill ]
+                [ lazy3 viewHeader page device stickyContent
+                , column [ Element.paddingXY 0 (headerHeight + 10), width (fill |> maximum maxPageWidth), Element.centerX ]
+                    [ content ]
+                ]
             )
         ]
     }
@@ -104,6 +108,9 @@ viewHeader page device stickyContent =
     row
         [ width fill
         , Border.glow Palette.lightGrey 0.5
+        , Element.htmlAttribute <| Html.Attributes.style "position" "fixed"
+        , Element.htmlAttribute <| Html.Attributes.style "top" "0"
+        , Element.htmlAttribute <| Html.Attributes.style "z-index" "20"
         ]
         [ row
             [ Region.navigation
@@ -142,34 +149,37 @@ viewMenu page device =
         linkTo route icon label =
             navbarLink page
                 route
+                label
                 (row [ spacing 10, Font.light ]
-                    [ wrapIcon icon, showLabel label ]
+                    [ wrapIcon icon
+                    , if phoneLayout device then
+                        Element.none
+
+                      else
+                        text label
+                    ]
                 )
-
-        showLabel label =
-            label |> Maybe.map text |> Maybe.withDefault Element.none
     in
-    if phoneLayout device then
-        row [ width fill, Element.spaceEvenly ]
-            [ linkTo (Route.RecipeList Nothing) FeatherIcons.home <| Nothing
-            , linkTo Route.NewRecipe FeatherIcons.plus <| Nothing
-            , linkTo Route.MyProfile FeatherIcons.user <| Nothing
-            ]
+    row
+        (if phoneLayout device then
+            [ width fill, Element.spaceEvenly ]
 
-    else
-        row [ alignLeft ]
-            [ linkTo (Route.RecipeList Nothing) FeatherIcons.home <| Just "Alla recept"
-            , linkTo Route.NewRecipe FeatherIcons.plus <| Just "Nytt recept"
-            , linkTo Route.MyProfile FeatherIcons.user <| Just "Min profil"
-            ]
+         else
+            [ alignLeft ]
+        )
+        [ linkTo (Route.RecipeList Nothing) FeatherIcons.home "Alla recept"
+        , linkTo Route.NewRecipe FeatherIcons.plus "Nytt recept"
+        , linkTo Route.MyProfile FeatherIcons.user "Min profil"
+        ]
 
 
-navbarLink : Page -> Route -> Element msg -> Element msg
-navbarLink page route linkContent =
+navbarLink : Page -> Route -> String -> Element msg -> Element msg
+navbarLink page route description linkContent =
     let
         activeAttrs =
             if isActive page route then
-                [ Font.underline
+                [ Border.widthEach { edges | bottom = 3 }
+                , Element.htmlAttribute <| Html.Attributes.attribute "aria-current" "page"
                 ]
 
             else
@@ -181,6 +191,7 @@ navbarLink page route linkContent =
             , Font.size Palette.large
             , height fill
             , padding 15
+            , Region.description description
             ]
             activeAttrs
         )

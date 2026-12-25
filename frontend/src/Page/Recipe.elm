@@ -255,7 +255,7 @@ viewHeader title tags description imageUrl device =
     else
         row [ width fill, Border.glow Palette.lightGrey 0.5 ]
             [ column [ height (fill |> Element.minimum 400), width fill, alignBottom, spacing 20, paddingXY (paddingPx device) 20 ]
-                [ paragraph (Palette.wrapTitle ++ [ Font.size Palette.xxLarge, Font.heavy ]) [ text title ]
+                [ paragraph (Palette.wrapTitle ++ [ Region.heading 1, Font.size Palette.xxLarge, Font.heavy ]) [ text title ]
                 , viewTags tags
                 , viewDescription description
                 ]
@@ -279,7 +279,8 @@ viewTitle : String -> Element Msg
 viewTitle title =
     paragraph
         (Palette.wrapTitle
-            ++ [ Font.size Palette.xxLarge
+            ++ [ Region.heading 1
+               , Font.size Palette.xxLarge
                , Font.color Palette.white
                , Palette.textShadow
                , width (fill |> Element.maximum 800)
@@ -328,7 +329,7 @@ viewDescription description =
 viewInstructions : String -> Dict Int Bool -> Bool -> Int -> Element Msg
 viewInstructions instructions checkboxStatus isScaled portions =
     column [ alignTop, alignLeft, width fill, Font.color Palette.nearBlack ]
-        [ el [ Font.size Palette.xLarge ] (text "Gör så här")
+        [ el [ Region.heading 2, Font.size Palette.xLarge ] (text "Gör så här")
         , if isScaled then
             paragraph [ Font.light, paddingEach { edges | top = 20 } ] [ text ("Stegen är skrivna för " ++ portionsText portions ++ ".") ]
 
@@ -342,7 +343,7 @@ viewIngredients : String -> Int -> Int -> ExportStatus String -> Element Msg
 viewIngredients ingredients scaledPortions originalPortions listanExportStatus =
     column [ alignTop, width fill ]
         [ column [ spacing 20 ]
-            [ el [ Font.size Palette.xLarge ] (text "Ingredienser")
+            [ el [ Region.heading 2, Font.size Palette.xLarge ] (text "Ingredienser")
             , viewPortions scaledPortions originalPortions
             , column [] [ viewMarkdown (toFloat scaledPortions / toFloat originalPortions) False ingredients Dict.empty ]
             , viewAddToShoppingList listanExportStatus
@@ -401,14 +402,14 @@ viewPortions scaledPortions portions =
     let
         decrementButton =
             Input.button
-                [ Border.rounded 20 ]
+                [ Border.rounded 22, padding 9, Region.description "Färre portioner" ]
                 { onPress = Just DecrementPortions
                 , label = wrapIcon FeatherIcons.minusCircle
                 }
 
         incrementButton =
             Input.button
-                [ Border.rounded 20 ]
+                [ Border.rounded 22, padding 9, Region.description "Fler portioner" ]
                 { onPress = Just IncrementPortions
                 , label = wrapIcon FeatherIcons.plusCircle
                 }
@@ -422,7 +423,7 @@ viewPortions scaledPortions portions =
             else
                 []
     in
-    row [ paddingEach { edges | top = 10, bottom = 10 }, spacing 10 ]
+    row [ Element.moveLeft 9 ]
         [ decrementButton
         , row [ Events.onClick ResetPortions, Element.pointer, Element.centerX, width (Element.px 115) ]
             [ el (List.append [ Element.centerX ] scaledAttrs) <| text (portionsText scaledPortions)
@@ -477,7 +478,7 @@ viewDeleteButton toDelete =
                 }
     in
     if not toDelete then
-        btn (row [ spacing 10 ] [ wrapIcon FeatherIcons.archive, text "Radera" ]) ClickedDelete
+        btn (row [ spacing 10 ] [ wrapIcon FeatherIcons.trash, text "Radera" ]) ClickedDelete
 
     else
         btn (row [ spacing 10 ] [ wrapIcon FeatherIcons.alertTriangle, text "Är du säker?" ]) ClickedConfirmedDelete

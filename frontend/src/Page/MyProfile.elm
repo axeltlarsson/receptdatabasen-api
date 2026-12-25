@@ -169,7 +169,7 @@ viewProfile profileStatus =
                 , padding 10
                 , width (fill |> Element.maximum 700)
                 ]
-                [ row [ paddingEach { left = 0, right = 0, top = 0, bottom = 10 }, Font.extraLight, Font.size Palette.medium ] [ text "Kontouppgifter" ]
+                [ row [ paddingEach { left = 0, right = 0, top = 0, bottom = 10 }, Font.extraLight, Font.size Palette.medium, Region.heading 2 ] [ text "Kontouppgifter" ]
                 , row [ spacing 5 ] [ el [ Font.extraLight ] (text "Användar-id"), profile.id |> String.fromInt |> text ]
                 , row [ spacing 5 ] [ el [ Font.extraLight ] (text "Användarnamn"), profile.userName |> text ]
                 , row [ spacing 5 ] [ el [ Font.extraLight ] (text "Email"), profile.email |> Maybe.withDefault "ej angiven" |> text ]
@@ -181,14 +181,13 @@ viewProfile profileStatus =
 
 viewLogoutButton : Element Msg
 viewLogoutButton =
-    el
-        [ width fill
-        , Background.color Palette.blush
+    Input.button
+        [ Background.color Palette.blush
         , Border.rounded 2
         , padding 10
         , Font.color Palette.white
         ]
-        (Input.button [] { onPress = Just LogoutBtnPressed, label = row [ spacing 10 ] [ wrapIcon FeatherIcons.logOut, text "Logga ut" ] })
+        { onPress = Just LogoutBtnPressed, label = row [ spacing 10 ] [ wrapIcon FeatherIcons.logOut, text "Logga ut" ] }
 
 
 wrapIcon : FeatherIcons.Icon -> Element msg
@@ -298,7 +297,7 @@ viewResponsiveTable device zone passkeys =
         , width fill
         ]
         (List.concat
-            [ [ el [ padding 10, Font.extraLight, Font.size Palette.medium ] (text "Registrerade passkeys") ]
+            [ [ el [ padding 10, Font.extraLight, Font.size Palette.medium, Region.heading 2 ] (text "Registrerade passkeys") ]
             , passkeys
                 |> List.map
                     (\p ->
@@ -319,7 +318,7 @@ viewResponsiveTable device zone passkeys =
                                     , el [ Font.family [ Font.monospace ] ] (text (p.lastUsedAt |> Maybe.map formatDate |> Maybe.withDefault ""))
                                     ]
                                 ]
-                            , Input.button [ paddingEach { top = 0, left = 5, right = 10, bottom = 0 }, alignRight ]
+                            , Input.button [ padding 9, alignRight, Region.description ("Ta bort passkey " ++ p.name) ]
                                 { onPress = Just (RmPasskeyBtnPressed p.id), label = row [] [ wrapIcon FeatherIcons.x ] }
                             ]
                     )

@@ -75,3 +75,25 @@ easy-mde > textarea {
   top: 0 !important;
   width: 100% !important;
 }
+
+/* elm-ui's paragraphs */
+.s.p {
+  text-wrap: pretty;
+}
+
+/* A hyphen in words too long for a title on a phone. Without the limit, shorter words would get one too */
+@supports (hyphenate-limit-chars: 17) {
+  h1,
+  h2 {
+    hyphens: auto;
+    hyphenate-limit-chars: 17 4 4;
+  }
+}
+
+/* elm-ui shows focus faintly, and not at all on links */
+a:focus-visible,
+[role='button']:focus-visible,
+[role='checkbox']:focus-visible {
+  outline: 3px solid #1a1110 !important;
+  outline-offset: 2px;
+}
