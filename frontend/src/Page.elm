@@ -26,6 +26,7 @@ import Element.Font as Font
 import Element.Lazy exposing (lazy3)
 import Element.Region as Region
 import FeatherIcons
+import Html.Attributes
 import Palette
 import Route exposing (Route)
 import Session exposing (Session)
@@ -57,10 +58,13 @@ view page session { title, stickyContent, content } =
             , Font.color Palette.nearBlack
             , Font.size Palette.normal
             , width fill
-            , Element.inFront (lazy3 viewHeader page device stickyContent)
             ]
-            (column [ Element.paddingXY 0 (headerHeight + 10), width (fill |> maximum maxPageWidth), Element.centerX ]
-                [ content ]
+            -- first in the page, so that Tab reaches it before the recipes
+            (column [ width fill ]
+                [ lazy3 viewHeader page device stickyContent
+                , column [ Element.paddingXY 0 (headerHeight + 10), width (fill |> maximum maxPageWidth), Element.centerX ]
+                    [ content ]
+                ]
             )
         ]
     }
@@ -104,6 +108,9 @@ viewHeader page device stickyContent =
     row
         [ width fill
         , Border.glow Palette.lightGrey 0.5
+        , Element.htmlAttribute <| Html.Attributes.style "position" "fixed"
+        , Element.htmlAttribute <| Html.Attributes.style "top" "0"
+        , Element.htmlAttribute <| Html.Attributes.style "z-index" "20"
         ]
         [ row
             [ Region.navigation

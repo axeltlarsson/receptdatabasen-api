@@ -75,3 +75,11 @@ easy-mde > textarea {
   top: 0 !important;
   width: 100% !important;
 }
+
+/* elm-ui shows focus faintly, and not at all on links */
+a:focus-visible,
+[role='button']:focus-visible,
+[role='checkbox']:focus-visible {
+  outline: 3px solid #1a1110 !important;
+  outline-offset: 2px;
+}

@@ -334,6 +334,8 @@ class EasyMDEditor extends HTMLElement {
       promptURLs: true,
     });
 
+    // so that Tab goes on to the next field
+    easyMDE.codemirror.addKeyMap({ Tab: false, 'Shift-Tab': false });
     easyMDE.codemirror.on('change', () => send('change', easyMDE.value()));
     easyMDE.codemirror.on('blur', () => send('blur'));
   }
