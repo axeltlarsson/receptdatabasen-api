@@ -204,7 +204,8 @@ viewRecipe listanExportStatus deletion recipe checkboxStatus scaledPortions devi
 
         responsiveLayout =
             if phoneLayout device then
-                column [ width fill, spacing 30 ]
+                -- the ingredients first
+                List.reverse >> column [ width fill, spacing 30 ]
 
             else
                 row [ width fill, spacing 60 ]
