@@ -1,6 +1,7 @@
 module Palette exposing (..)
 
 import Element exposing (rgb255, rgba255)
+import Element.Background as Background
 import Element.Border as Border
 import Element.Font as Font
 import Html.Attributes
@@ -131,6 +132,16 @@ xxLarge =
 textShadow : Element.Attribute msg
 textShadow =
     Font.shadow { offset = ( 0, 1 ), blur = 1, color = black }
+
+
+button : Element.Color -> List (Element.Attribute msg)
+button color =
+    [ Background.color color
+    , Border.rounded 3
+    , Element.padding 10
+    , Font.color white
+    , Element.mouseOver [ Border.glow lightGrey 3 ]
+    ]
 
 
 {-| For titles: lines of about equal length, and a word that's too long, such as a web address, breaks instead of

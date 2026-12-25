@@ -373,35 +373,21 @@ viewAddToShoppingList listanExportStatus =
     case listanExportStatus of
         NotStarted ->
             Input.button
-                [ Background.color Palette.blush
-                , Border.rounded 3
-                , padding 10
-                , Font.color Palette.white
-                , Element.mouseOver [ Border.glow Palette.lightGrey 3 ]
-                ]
+                (Palette.button Palette.blush)
                 { onPress = Just ClickedAddToShoppingList
                 , label = row [ spacing 10 ] [ wrapIcon FeatherIcons.shoppingCart, text "Lägg till i listan" ]
                 }
 
         AwaitingExport ->
             Input.button
-                [ Background.color Palette.blush
-                , Border.rounded 3
-                , padding 10
-                , Font.color Palette.white
-                ]
+                (Palette.button Palette.blush)
                 { onPress = Nothing
                 , label = row [ spacing 10 ] [ wrapIcon FeatherIcons.loader, text "Lägger till i listan..." ]
                 }
 
         ExportedList name ->
             row
-                [ Background.color Palette.green
-                , Border.rounded 3
-                , padding 10
-                , spacing 10
-                , Font.color Palette.white
-                ]
+                (spacing 10 :: Palette.button Palette.green)
                 [ wrapIcon FeatherIcons.check, row [] [ text "Tillagd i listan ", el [ Font.italic ] (text name), text " ✨" ] ]
 
         ExportFailed err ->
@@ -485,12 +471,7 @@ viewButtons deletion =
     let
         button color icon label onPress =
             Input.button
-                [ Background.color color
-                , Border.rounded 3
-                , padding 10
-                , Font.color Palette.white
-                , Element.mouseOver [ Border.glow Palette.lightGrey 3 ]
-                ]
+                (Palette.button color)
                 { onPress = onPress
                 , label = row [ spacing 10 ] [ wrapIcon icon, text label ]
                 }
