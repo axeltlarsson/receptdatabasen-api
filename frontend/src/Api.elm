@@ -1,8 +1,13 @@
-module Api exposing (ServerError(..), errorFromString, expectJsonWithBody, viewServerError)
+module Api exposing (ServerError(..), errorFromString, expectJsonWithBody, explain, httpStatus, viewRetry, viewServerError)
 
-import Element exposing (Element, column, el, fill, paddingEach, paragraph, row, spacing, text, width)
+import Element exposing (Element, alignTop, column, el, fill, padding, paragraph, row, spacing, text, width)
+import Element.Background as Background
+import Element.Border as Border
 import Element.Font as Font
+import Element.Input as Input
+import Element.Region as Region
 import FeatherIcons
+import Html.Attributes
 import Http exposing (Expect)
 import Json.Decode as Decode exposing (Decoder)
 import Palette
@@ -90,50 +95,71 @@ type alias Body =
     String
 
 
-httpErrorToString : Http.Error -> String
-httpErrorToString err =
-    case err of
-        Http.BadUrl str ->
-            "🔎 BadUrl " ++ str
+httpStatus : ServerError -> Maybe Int
+httpStatus error =
+    case error of
+        Error (OtherHttpError (Http.BadStatus code) _) ->
+            Just code
 
-        Http.Timeout ->
-            "⌛Timeout"
+        _ ->
+            Nothing
 
-        Http.NetworkError ->
-            "🌐 NetworkError"
 
-        Http.BadStatus code ->
-            "🔥 BadStatus " ++ String.fromInt code
+{-| What went wrong, and the details for whoever has to fix it
+-}
+explain : ServerError -> ( String, String )
+explain error =
+    case error of
+        Unauthorized ->
+            ( "Du är inte inloggad.", "" )
 
-        Http.BadBody str ->
-            "🧐 BadBody " ++ str
+        Error (OtherHttpError Http.NetworkError _) ->
+            ( "Det gick inte att nå servern. Är du uppkopplad?", "" )
+
+        Error (OtherHttpError Http.Timeout _) ->
+            ( "Servern svarade inte i tid.", "" )
+
+        Error (OtherHttpError (Http.BadStatus 413) _) ->
+            ( "Filen är för stor.", "" )
+
+        Error (OtherHttpError (Http.BadStatus code) body) ->
+            ( "Något gick fel på servern.", String.fromInt code ++ " " ++ Maybe.withDefault "" body )
+
+        Error (OtherHttpError (Http.BadBody details) _) ->
+            ( "Något gick fel.", details )
+
+        Error (OtherHttpError (Http.BadUrl details) _) ->
+            ( "Något gick fel.", details )
+
+        Error (OtherErr details) ->
+            ( "Något gick fel.", details )
 
 
 viewServerError : String -> ServerError -> Element msg
-viewServerError prefix serverError =
+viewServerError prefix error =
     let
-        alertIcon =
-            el [ paddingEach { left = 0, right = 10, top = 0, bottom = 0 }, Font.color Palette.red ]
-                (FeatherIcons.alertTriangle |> FeatherIcons.toHtml [] |> Element.html)
-
-        wrapError status errBody =
-            column [ width fill, spacing 10 ]
-                [ row [ Font.heavy ] [ alertIcon, text prefix ]
-                , el [ Font.family [ Font.typeface "Courier New", Font.monospace ], Font.heavy ] (text status)
-                , errBody
-                    |> Maybe.map (\err -> paragraph [ Font.family [ Font.typeface "Courier New", Font.monospace ] ] [ text err ])
-                    |> Maybe.withDefault Element.none
-                ]
+        ( explanation, details ) =
+            explain error
     in
-    case serverError of
-        Error (OtherHttpError httpError Nothing) ->
-            wrapError (httpErrorToString httpError) Nothing
+    row [ width fill, spacing 10, Region.announce ]
+        [ el [ alignTop, Font.color Palette.red ] (FeatherIcons.alertTriangle |> FeatherIcons.toHtml [] |> Element.html)
+        , column [ width fill, spacing 10 ]
+            [ paragraph [ Font.heavy ] [ text prefix ]
+            , paragraph [] [ text explanation ]
+            , paragraph
+                [ Font.family [ Font.typeface "Courier New", Font.monospace ]
+                , Font.color Palette.grey
+                , Element.htmlAttribute <| Html.Attributes.style "overflow-wrap" "anywhere"
+                ]
+                [ text (String.left 300 details) ]
+            ]
+        ]
 
-        Error (OtherHttpError httpError (Just body)) ->
-            wrapError (httpErrorToString httpError) (Just body)
 
-        Error (OtherErr err) ->
-            wrapError "Error" (Just err)
-
-        Unauthorized ->
-            wrapError "401 Unauthorized" Nothing
+viewRetry : String -> msg -> ServerError -> Element msg
+viewRetry prefix retry error =
+    column [ width fill, spacing 20, padding 10 ]
+        [ viewServerError prefix error
+        , Input.button [ Background.color Palette.green, Border.rounded 2, padding 10, Font.color Palette.white ]
+            { onPress = Just retry, label = text "Försök igen" }
+        ]

@@ -1,4 +1,4 @@
-module Page.Recipe.Form exposing (Model, Msg(..), fromRecipe, init, portMsg, update, uploadProgressMsg, view)
+module Page.Recipe.Form exposing (Model, Msg(..), draftDecoder, encodeDraft, fromRecipe, init, portMsg, subscriptions, update, view)
 
 import Api
 import Dict exposing (Dict)
@@ -75,6 +75,7 @@ type alias RecipeForm =
 type UploadStatus
     = UrlEncoding File
     | InProgress File Base64Url UploadProgress
+    | Failed File Base64Url Api.ServerError
     | Done (Maybe Base64Url) ImageUrl -- Nothing for Base64Url if fetched from server (fromRecipe)
 
 
@@ -83,8 +84,7 @@ type alias UploadProgress =
 
 
 type alias ImageUrl =
-    -- url1600 is only available in cases we fetch the Recipe from the server as in editing an existing one
-    -- but is not available when uploading a new image - we just get the url back then (which is all we actually need though)
+    -- url1600 comes from the server with the recipe, so a new image doesn't have it until the recipe is saved
     { url : String, maybeUrl1600 : Maybe String }
 
 
@@ -103,12 +103,10 @@ type alias Model =
     }
 
 
-init : ( Model, Cmd Msg )
+init : Model
 init =
-    ( { form = initialForm
-      }
-    , Cmd.none
-    )
+    { form = initialForm
+    }
 
 
 initialForm : RecipeForm
@@ -162,15 +160,86 @@ fromRecipe recipe =
     }
 
 
-view : Model -> Element Msg
-view { form } =
-    column [ Region.mainContent, width fill ]
-        [ viewForm form
+
+-- DRAFT
+
+
+{-| What's kept in the browser until the recipe is saved: everything except images that aren't uploaded yet
+-}
+encodeDraft : Model -> Encode.Value
+encodeDraft { form } =
+    let
+        encodeImage status =
+            case status of
+                Done _ { url, maybeUrl1600 } ->
+                    Just <|
+                        Encode.object
+                            [ ( "url", Encode.string url )
+                            , ( "url1600", maybeUrl1600 |> Maybe.map Encode.string |> Maybe.withDefault Encode.null )
+                            ]
+
+                _ ->
+                    Nothing
+    in
+    Encode.object
+        [ ( "title", Encode.string form.title )
+        , ( "description", Encode.string form.description )
+        , ( "portions", Encode.int form.portions )
+        , ( "instructions", Encode.string form.instructions )
+        , ( "ingredients", Encode.string form.ingredients )
+        , ( "tags", Encode.list Encode.string form.tags )
+        , ( "newTag", Encode.string form.newTagInput )
+        , ( "images", Encode.list identity (List.filterMap encodeImage (Dict.values form.images)) )
         ]
 
 
-viewForm : RecipeForm -> Element Msg
-viewForm form =
+draftDecoder : Decode.Decoder Model
+draftDecoder =
+    Decode.map8
+        (\title description portions instructions ingredients tags newTag images ->
+            { form =
+                { initialForm
+                    | title = title
+                    , description = description
+                    , portions = portions
+                    , instructions = instructions
+                    , ingredients = ingredients
+                    , tags = tags
+                    , newTagInput = newTag
+                    , images = images |> List.indexedMap Tuple.pair |> Dict.fromList
+                }
+            }
+        )
+        (Decode.field "title" Decode.string)
+        (Decode.field "description" Decode.string)
+        (Decode.field "portions" Decode.int)
+        (Decode.field "instructions" Decode.string)
+        (Decode.field "ingredients" Decode.string)
+        (Decode.field "tags" (Decode.list Decode.string))
+        (Decode.field "newTag" Decode.string)
+        (Decode.field "images"
+            (Decode.list
+                (Decode.map2 (\url url1600 -> Done Nothing { url = url, maybeUrl1600 = url1600 })
+                    (Decode.field "url" Decode.string)
+                    (Decode.field "url1600" (Decode.nullable Decode.string))
+                )
+            )
+        )
+
+
+subscriptions : Model -> Sub Msg
+subscriptions { form } =
+    Dict.keys form.images
+        |> List.map (\idx -> Http.track ("image" ++ String.fromInt idx) (GotImageUploadProgress idx))
+        |> Sub.batch
+
+
+
+-- VIEW
+
+
+view : Bool -> Model -> Element Msg
+view saving { form } =
     column [ width (fill |> Element.maximum 700), centerX, spacing 20, padding 10, Font.extraLight ]
         [ viewTitleInput form.titleValidationActive form.title
         , viewImagesInput form.images form.tooManyFilesError
@@ -198,7 +267,7 @@ viewForm form =
             )
             form.images
             imagesValidator
-        , viewSaveButton form.formValidationStatus
+        , viewSaveButton saving form.formValidationStatus
         ]
 
 
@@ -223,46 +292,14 @@ viewTitleInput validationActive title =
         ]
 
 
-viewUploadProgress : { sent : Int, size : Int } -> Element Msg
-viewUploadProgress sending =
-    text <| (String.fromInt <| floor <| 100 * Http.fractionSent sending) ++ " %"
-
-
-xIcon : Element Msg
-xIcon =
-    FeatherIcons.x |> FeatherIcons.toHtml [] |> Element.html
-
-
-trashIcon : Element Msg
-trashIcon =
-    FeatherIcons.trash |> FeatherIcons.toHtml [] |> Element.html
-
-
-uploadIcon : Element Msg
-uploadIcon =
-    FeatherIcons.upload |> FeatherIcons.toHtml [] |> Element.html
+icon : FeatherIcons.Icon -> Element Msg
+icon =
+    FeatherIcons.toHtml [] >> Element.html >> el []
 
 
 viewImagesInput : Dict Int UploadStatus -> Bool -> Element Msg
 viewImagesInput imagesDict tooManyError =
     let
-        rect =
-            el
-                [ Border.color Palette.lightGrey
-                , Border.width 1
-                , Border.rounded 2
-                , width fill
-                , height (Element.px 400)
-                ]
-
-        imageRect imageUrl =
-            el
-                [ width fill
-                , height (Element.px 400)
-                , Background.image imageUrl
-                , Border.rounded 2
-                ]
-
         uploadButton =
             Input.button
                 [ centerX
@@ -274,115 +311,55 @@ viewImagesInput imagesDict tooManyError =
                 ]
                 { onPress = Just ImagesUploadClicked
                 , label =
-                    row [] [ uploadIcon, text " Ladda upp bilder" ]
+                    row [ spacing 10 ] [ icon FeatherIcons.upload, text "Ladda upp bilder" ]
                 }
-
-        smallImage url idx =
-            el
-                [ Border.rounded 2
-                , width (fill |> Element.minimum 150)
-                , height (fill |> Element.maximum 300 |> Element.minimum 200)
-                , Background.image url
-                , Events.onClick (MakeMainImage idx)
-                , Element.pointer
-                , mouseOver [ Border.glow Palette.lightGrey 3 ]
-                , Html.Attributes.title "Gör till huvudbild" |> Element.htmlAttribute
-                ]
-
-        removeButton attrs { label, idx } =
-            el attrs
-                (Input.button
-                    [ Font.color Palette.white
-                    , padding 10
-                    , Html.Attributes.title "Ta bort bild" |> Element.htmlAttribute
-                    ]
-                    { onPress = Just (RemoveImage idx)
-                    , label = label
-                    }
-                )
     in
     case Dict.toList imagesDict of
         [] ->
-            column [ width fill, height fill ]
-                [ rect uploadButton ]
+            el
+                [ Border.color Palette.lightGrey
+                , Border.width 1
+                , Border.rounded 2
+                , width fill
+                , height (Element.px 400)
+                ]
+                uploadButton
 
-        ( idx, mainImage ) :: moreImages ->
+        ( mainIdx, mainImage ) :: moreImages ->
             column [ width fill, height fill, spacing 10 ]
-                [ case mainImage of
-                    UrlEncoding _ ->
-                        uploadButton
-
-                    InProgress _ base64Url progress ->
-                        imageRect base64Url
-                            (removeButton [ alignBottom, alignRight, padding 10 ]
-                                { idx = idx
-                                , label = row [ spacing 10 ] [ xIcon, viewUploadProgress progress ]
-                                }
-                            )
-
-                    Done (Just base64Url) _ ->
-                        imageRect base64Url
-                            (removeButton [ alignBottom, alignRight, padding 10 ]
-                                { idx = idx
-                                , label = row [] [ trashIcon ]
-                                }
-                            )
-
-                    Done Nothing { maybeUrl1600 } ->
-                        let
-                            url1600 =
-                                Maybe.withDefault "" maybeUrl1600
-                        in
-                        imageRect url1600
-                            (removeButton [ alignBottom, alignRight, padding 10 ]
-                                { idx = idx
-                                , label = row [] [ trashIcon ]
-                                }
-                            )
+                [ el
+                    [ width fill
+                    , height (Element.px 400)
+                    , Border.rounded 2
+                    , imageBackground mainImage
+                    ]
+                    (viewUploadStatus mainIdx mainImage)
                 , wrappedRow [ height fill, width fill, spacing 10 ]
-                    (moreImages
-                        |> List.map
-                            (\( i, image ) ->
-                                case image of
-                                    UrlEncoding _ ->
-                                        smallImage "" i Element.none
-
-                                    InProgress _ base64Url progress ->
-                                        smallImage base64Url
-                                            i
-                                            (removeButton [ alignBottom, alignRight, padding 5 ]
-                                                { idx = i
-                                                , label = row [ spacing 10 ] [ xIcon, viewUploadProgress progress ]
-                                                }
-                                            )
-
-                                    Done (Just base64Url) _ ->
-                                        smallImage base64Url
-                                            i
-                                            (removeButton [ alignBottom, alignRight, padding 5 ]
-                                                { idx = i
-                                                , label = row [] [ trashIcon ]
-                                                }
-                                            )
-
-                                    Done Nothing { maybeUrl1600 } ->
-                                        let
-                                            url1600 =
-                                                Maybe.withDefault "" maybeUrl1600
-                                        in
-                                        smallImage url1600
-                                            i
-                                            (removeButton [ alignBottom, alignRight, padding 5 ]
-                                                { idx = i
-                                                , label = row [] [ trashIcon ]
-                                                }
-                                            )
-                            )
+                    (List.map
+                        (\( idx, image ) ->
+                            el
+                                [ width (fill |> Element.minimum 150)
+                                , height (fill |> Element.maximum 300 |> Element.minimum 200)
+                                , Element.inFront (viewUploadStatus idx image)
+                                ]
+                                (Input.button
+                                    [ width fill
+                                    , height fill
+                                    , Border.rounded 2
+                                    , imageBackground image
+                                    , mouseOver [ Border.glow Palette.lightGrey 3 ]
+                                    , Region.description "Gör till huvudbild"
+                                    , Html.Attributes.title "Gör till huvudbild" |> Element.htmlAttribute
+                                    ]
+                                    { onPress = Just (MakeMainImage idx), label = Element.none }
+                                )
+                        )
+                        moreImages
                     )
                 , row [ alignLeft, spacing 10 ]
                     [ uploadButton
                     , if tooManyError then
-                        el
+                        Element.paragraph
                             [ padding 10
                             , Border.rounded 2
                             , Border.width 1
@@ -393,12 +370,84 @@ viewImagesInput imagesDict tooManyError =
                             , Element.pointer
                             , Html.Attributes.title "Klicka för att avfärda" |> Element.htmlAttribute
                             ]
-                            (text "Max 5 bilder får lov att laddas upp! 🚨")
+                            [ text "Max 5 bilder får lov att laddas upp! 🚨" ]
 
                       else
                         Element.none
                     ]
                 ]
+
+
+imageBackground : UploadStatus -> Element.Attribute Msg
+imageBackground status =
+    let
+        address =
+            case status of
+                UrlEncoding _ ->
+                    Nothing
+
+                InProgress _ base64Url _ ->
+                    Just base64Url
+
+                Failed _ base64Url _ ->
+                    Just base64Url
+
+                Done (Just base64Url) _ ->
+                    Just base64Url
+
+                Done Nothing { maybeUrl1600 } ->
+                    maybeUrl1600
+    in
+    address
+        |> Maybe.map Background.image
+        |> Maybe.withDefault (Background.color Palette.charcoal)
+
+
+viewUploadStatus : Int -> UploadStatus -> Element Msg
+viewUploadStatus idx status =
+    let
+        button description action content =
+            Input.button
+                [ padding 10
+                , Region.description description
+                , Html.Attributes.title description |> Element.htmlAttribute
+                ]
+                { onPress = Just action, label = row [ spacing 10 ] content }
+
+        removeButton content =
+            button "Ta bort bild" (RemoveImage idx) content
+
+        buttons =
+            row [ alignBottom, alignRight, padding 5, Font.color Palette.white ]
+
+        withMessage message content =
+            column [ alignBottom, width fill, Background.color (Element.rgba255 0 0 0 0.65) ]
+                [ Element.paragraph [ padding 15, Font.color Palette.white, Font.regular ] [ text message ]
+                , buttons content
+                ]
+    in
+    case status of
+        UrlEncoding _ ->
+            buttons [ removeButton [ icon FeatherIcons.x ] ]
+
+        InProgress _ _ progress ->
+            buttons [ removeButton [ icon FeatherIcons.x, text (String.fromInt (floor (100 * Http.fractionSent progress)) ++ " %") ] ]
+
+        Failed file base64Url err ->
+            withMessage ("Bilden kunde inte laddas upp. " ++ Tuple.first (Api.explain err))
+                [ button "Försök igen" (ImageUrlEncoded idx file base64Url) [ icon FeatherIcons.rotateCw, text "Försök igen" ]
+                , removeButton [ icon FeatherIcons.trash ]
+                ]
+
+        Done Nothing { maybeUrl1600 } ->
+            if maybeUrl1600 == Nothing then
+                withMessage "Bilden är uppladdad och syns när du har sparat." [ removeButton [ icon FeatherIcons.trash ] ]
+
+            else
+                buttons [ removeButton [ icon FeatherIcons.trash ] ]
+
+        Done _ _ ->
+            buttons [ removeButton [ icon FeatherIcons.trash ] ]
 
 
 viewDescriptionInput : Bool -> String -> Element Msg
@@ -492,7 +541,7 @@ viewIngredientsEditor validationActive ingredients =
             (Html.node "easy-mde"
                 [ Html.Attributes.id "ingredients-editor"
                 , Html.Attributes.attribute "label" "Ingredienser"
-                , Html.Attributes.attribute "placeholder" "Fyll i en lista av ingredienser..."
+                , Html.Attributes.attribute "placeholder" "En ingrediens per rad, till exempel 2 dl mjölk"
                 , Html.Attributes.attribute "options" options
                 , Html.Attributes.attribute "initialValue" ingredients
                 ]
@@ -546,30 +595,27 @@ viewTag tag =
         (text tag)
 
 
-viewSaveButton : ValidationStatus -> Element Msg
-viewSaveButton status =
+viewSaveButton : Bool -> ValidationStatus -> Element Msg
+viewSaveButton saving status =
     let
-        activeButton =
-            case status of
-                Invalid ->
-                    False
-
-                _ ->
-                    True
+        inactive label =
+            Input.button
+                [ Background.color Palette.grey, Border.rounded 2, padding 10, Font.color Palette.white ]
+                { onPress = Nothing, label = text label }
     in
-    if activeButton then
-        Input.button
-            [ Background.color Palette.green, Border.rounded 2, padding 10, Font.color Palette.white ]
-            { onPress = Just SubmitForm
-            , label = text "Spara"
-            }
+    case ( saving, status ) of
+        ( True, _ ) ->
+            inactive "Sparar..."
 
-    else
-        Input.button
-            [ Background.color Palette.grey, Border.rounded 2, padding 10, Font.color Palette.white ]
-            { onPress = Nothing
-            , label = text "Fyll i formuläret korrekt ⛔️"
-            }
+        ( False, Invalid ) ->
+            inactive "Fyll i formuläret korrekt ⛔️"
+
+        _ ->
+            Input.button
+                [ Background.color Palette.green, Border.rounded 2, padding 10, Font.color Palette.white ]
+                { onPress = Just SubmitForm
+                , label = text "Spara"
+                }
 
 
 
@@ -601,11 +647,6 @@ type Msg
 portMsg : Decode.Value -> Msg
 portMsg =
     PortMsgReceived
-
-
-uploadProgressMsg : Int -> Http.Progress -> Msg
-uploadProgressMsg =
-    GotImageUploadProgress
 
 
 update : Msg -> Model -> ( Model, Cmd Msg )
@@ -732,23 +773,7 @@ update msg ({ form } as model) =
                 )
 
         ImageUrlEncoded idx file base64Url ->
-            let
-                updateImageDict =
-                    Maybe.map
-                        (\status ->
-                            case status of
-                                UrlEncoding f ->
-                                    InProgress f base64Url { size = 100, sent = 0 }
-
-                                x ->
-                                    -- Should never happen: it would mean base64 encoding completes after server upload
-                                    -- started, which is impossible as we don't upload until that is completed...
-                                    -- TODO: handle debug
-                                    -- Debug.log "ImageUrlEncoded while in wrong state"
-                                    x
-                        )
-            in
-            ( updateForm (\f -> { f | images = Dict.update idx updateImageDict f.images })
+            ( updateForm (\f -> { f | images = Dict.update idx (Maybe.map (\_ -> InProgress file base64Url { size = 100, sent = 0 })) f.images })
             , Recipe.uploadImage idx file (ImageUploadComplete idx)
             )
 
@@ -799,10 +824,19 @@ update msg ({ form } as model) =
             , Cmd.none
             )
 
-        ImageUploadComplete _ (Err _) ->
-            -- TODO: handle debug
-            -- Debug.log (Debug.toString err)
-            ( model, Cmd.none )
+        ImageUploadComplete idx (Err err) ->
+            let
+                fail status =
+                    case status of
+                        InProgress file base64Url _ ->
+                            Failed file base64Url err
+
+                        other ->
+                            other
+            in
+            ( updateForm (\f -> { f | images = Dict.update idx (Maybe.map fail) f.images })
+            , Cmd.none
+            )
 
         RemoveImage idx ->
             ( updateForm (\f -> { f | images = Dict.remove idx f.images }), Http.cancel ("image" ++ String.fromInt idx) )
@@ -811,19 +845,14 @@ update msg ({ form } as model) =
             let
                 swapWithMain : Int -> Dict Int a -> Dict Int a
                 swapWithMain i dict =
-                    let
-                        newMain =
-                            Dict.get i dict
-                    in
-                    case Dict.toList dict of
-                        [] ->
-                            -- Can't swap, empty dict
+                    case ( Dict.get i dict, Dict.toList dict ) of
+                        ( Just newMain, ( k, oldMain ) :: _ ) ->
                             dict
+                                |> Dict.insert i oldMain
+                                |> Dict.insert k newMain
 
-                        ( k, oldMain ) :: _ ->
+                        _ ->
                             dict
-                                |> Dict.update i (\_ -> Just oldMain)
-                                |> Dict.update k (\_ -> newMain)
             in
             ( updateForm (\f -> { f | images = swapWithMain idx f.images }), Cmd.none )
 
@@ -832,10 +861,18 @@ update msg ({ form } as model) =
 
         SubmitForm ->
             let
+                -- a tag that's written but not added yet
+                withLastTag =
+                    if String.trim form.newTagInput == "" then
+                        form
+
+                    else
+                        update NewTagEntered model |> Tuple.first |> .form
+
                 activatedModel valid =
                     { model
                         | form =
-                            { form
+                            { withLastTag
                                 | titleValidationActive = True
                                 , descriptionValidationActive = True
                                 , instructionsValidationActive = True
@@ -845,7 +882,7 @@ update msg ({ form } as model) =
                             }
                     }
             in
-            case validator model.form of
+            case validator withLastTag of
                 Ok verifiedForm ->
                     ( activatedModel Valid
                     , submitForm verifiedForm
@@ -983,24 +1020,23 @@ trim input =
 imagesValidator : Verify.Validator String (Dict Int UploadStatus) (Dict Int UploadStatus)
 imagesValidator input =
     let
-        allDone =
-            input
-                |> Dict.values
-                |> List.all
-                    (\status ->
-                        case status of
-                            Done _ _ ->
-                                True
+        problem status =
+            case status of
+                Done _ _ ->
+                    Nothing
 
-                            _ ->
-                                False
-                    )
+                Failed _ _ _ ->
+                    Just "En bild kunde inte laddas upp. Försök igen eller ta bort den 🙏"
+
+                _ ->
+                    Just "Du måste vänta tills bilden laddats upp innan du kan spara ⌛️"
     in
-    if allDone then
-        Ok input
+    case List.filterMap problem (Dict.values input) of
+        [] ->
+            Ok input
 
-    else
-        Verify.fail "Du måste vänta tills bilden laddats upp innan du kan spara ⌛️" input
+        message :: _ ->
+            Verify.fail message input
 
 
 titleValidator : Verify.Validator String String String
@@ -1021,11 +1057,15 @@ descriptionValidator =
 
 ingredientsMarkdownValidator : Verify.Validator String String String
 ingredientsMarkdownValidator input =
-    if Markdown.onlyListAndHeading input then
-        Ok input
+    let
+        list =
+            Markdown.linesToList input
+    in
+    if Markdown.onlyListAndHeading list then
+        Ok list
 
     else
-        Verify.fail "Skriv ingredienserna i en eller flera listor, eventuellt med rubriker emellan ❤️" input
+        Verify.fail "Skriv en ingrediens per rad. En rad som slutar med kolon blir en rubrik ❤️" input
 
 
 instructionsMarkdownValidator : Verify.Validator String String String

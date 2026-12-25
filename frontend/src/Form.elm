@@ -1,8 +1,9 @@
 module Form exposing (errorBorder, onEnter, validateSingle, viewValidationError)
 
-import Element exposing (Element, el, text)
+import Element exposing (Element, paragraph, text)
 import Element.Border as Border
 import Element.Font as Font
+import Element.Region as Region
 import Html
 import Html.Events
 import Json.Decode as Decode
@@ -31,9 +32,7 @@ viewValidationError active input theValidator =
                 Element.none
 
             Err ( err, _ ) ->
-                el
-                    [ Font.color Palette.red ]
-                    (text err)
+                paragraph [ Font.color Palette.red, Region.announce ] [ text err ]
 
     else
         Element.none

@@ -538,7 +538,7 @@ update msg model =
                 Api.Unauthorized ->
                     let
                         route =
-                            Route.Login (Just model.slug)
+                            Route.Login (Just (Route.Recipe model.slug))
                     in
                     ( model, Route.pushUrl (Session.navKey (toSession model)) route )
 

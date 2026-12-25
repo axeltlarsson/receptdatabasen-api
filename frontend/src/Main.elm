@@ -32,7 +32,7 @@ type Model
     | Redirect Session
     | NotFound Session
     | Editor (Maybe Slug) Editor.Model
-    | Login (Maybe Slug) Login.Model
+    | Login (Maybe Route) Login.Model
     | MyProfile MyProfile.Model
 
 
@@ -181,8 +181,8 @@ changeRouteTo maybeRoute model =
             Editor.initEdit session slug
                 |> updateWith (Editor (Just slug)) GotEditorMsg
 
-        Just (Route.Login maybeSlug) ->
-            Login.init session maybeSlug |> updateWith (Login maybeSlug) GotLoginMsg
+        Just (Route.Login redirect) ->
+            Login.init session redirect |> updateWith (Login redirect) GotLoginMsg
 
         Just Route.MyProfile ->
             MyProfile.init session |> updateWith MyProfile GotMyProfileMsg
@@ -208,8 +208,8 @@ update msg model =
                 NotFound _ ->
                     NotFound newSession
 
-                Login maybeSlug login ->
-                    Login maybeSlug { login | session = newSession }
+                Login redirect login ->
+                    Login redirect { login | session = newSession }
 
                 MyProfile profile ->
                     MyProfile { profile | session = newSession }
@@ -247,9 +247,9 @@ update msg model =
             Editor.update subMsg editor
                 |> updateWith (Editor slug) GotEditorMsg
 
-        ( GotLoginMsg subMsg, Login maybeSlug login ) ->
+        ( GotLoginMsg subMsg, Login redirect login ) ->
             Login.update subMsg login
-                |> updateWith (Login maybeSlug) GotLoginMsg
+                |> updateWith (Login redirect) GotLoginMsg
 
         ( GotMyProfileMsg subMsg, MyProfile profile ) ->
             MyProfile.update subMsg profile

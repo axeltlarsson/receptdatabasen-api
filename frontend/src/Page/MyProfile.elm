@@ -352,7 +352,7 @@ viewPasskeyCreation passkeySupport =
             Element.html Loading.animation
 
         RegistrationBeginFailed err ->
-            viewServerError "" err
+            viewServerError "Passkey kunde inte skapas" err
 
         CreatingCredential ->
             Element.none
@@ -376,7 +376,7 @@ viewPasskeyCreation passkeySupport =
                 [ wrapIcon FeatherIcons.check, text " Passkey skapad!" ]
 
         RegistrationCompleteFailed err ->
-            viewServerError "posting to /complete failed" err
+            viewServerError "Passkey kunde inte sparas" err
 
 
 viewPasskeyAuthentication : PasskeyAuthentication -> Element Msg
@@ -445,7 +445,7 @@ update msg model =
         handleError err updates =
             case err of
                 Api.Unauthorized ->
-                    ( model, Route.pushUrl (Session.navKey (toSession model)) (Route.Login Nothing) )
+                    ( model, Route.pushUrl (Session.navKey (toSession model)) (Route.Login (Just Route.MyProfile)) )
 
                 _ ->
                     updates
