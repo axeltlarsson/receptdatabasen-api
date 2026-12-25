@@ -776,23 +776,16 @@ update msg ({ form } as model) =
 
         MakeMainImage idx ->
             let
-                swapWithMain : Int -> Dict Int a -> Dict Int a
-                swapWithMain i dict =
-                    let
-                        newMain =
-                            Dict.get i dict
-                    in
-                    case Dict.toList dict of
-                        [] ->
-                            -- Can't swap, empty dict
-                            dict
+                -- an upload reports back by its place, so only finished photos can change places
+                swapWithMain dict =
+                    case ( Dict.get idx dict, Dict.toList dict ) of
+                        ( Just ((Done _ _) as newMain), ( k, (Done _ _) as oldMain ) :: _ ) ->
+                            dict |> Dict.insert idx oldMain |> Dict.insert k newMain
 
-                        ( k, oldMain ) :: _ ->
+                        _ ->
                             dict
-                                |> Dict.update i (\_ -> Just oldMain)
-                                |> Dict.update k (\_ -> newMain)
             in
-            ( updateForm (\f -> { f | images = swapWithMain idx f.images }), Cmd.none )
+            ( updateForm (\f -> { f | images = swapWithMain f.images }), Cmd.none )
 
         DismissTooManyFilesError ->
             ( updateForm (\f -> { f | tooManyFilesError = False }), Cmd.none )
