@@ -107,7 +107,7 @@ view model =
             , spacing 40
             , padding 10
             ]
-            [ row [ Font.heavy, Font.size Palette.xxLarge ] [ text "Logga in" ]
+            [ row [ Region.heading 1, Font.heavy, Font.size Palette.xxLarge ] [ text "Logga in" ]
             , case model.status of
                 FillingForm form ->
                     viewForm form
