@@ -210,7 +210,7 @@ renderer =
                 { url = destination
                 , label =
                     Element.paragraph
-                        [ Font.color (Element.rgb255 0 0 255)
+                        [ Font.color Palette.action
                         ]
                         body
                 }
@@ -336,7 +336,7 @@ unorderedList blockIndex checkboxStatus clickedCheckbox items =
                 (FeatherIcons.circle |> FeatherIcons.toHtml [] |> Element.html)
 
         checkIcon =
-            el [ alignTop ]
+            el [ alignTop, Font.color Palette.action ]
                 (FeatherIcons.check |> FeatherIcons.toHtml [] |> Element.html)
 
         bullet children =

@@ -140,7 +140,7 @@ viewServerError prefix error =
             explain error
     in
     row [ width fill, spacing 10, Region.announce ]
-        [ el [ alignTop, Font.color Palette.red ] (FeatherIcons.alertTriangle |> FeatherIcons.toHtml [] |> Element.html)
+        [ el [ alignTop, Font.color Palette.danger ] (FeatherIcons.alertTriangle |> FeatherIcons.toHtml [] |> Element.html)
         , column [ width fill, spacing 10 ]
             [ paragraph [ Font.heavy ] [ text prefix ]
             , paragraph [] [ text explanation ]
@@ -158,6 +158,6 @@ viewRetry : String -> msg -> ServerError -> Element msg
 viewRetry prefix retry error =
     column [ width fill, spacing 20, padding 10 ]
         [ viewServerError prefix error
-        , Input.button (Palette.button Palette.green)
+        , Input.button (Palette.button Palette.action)
             { onPress = Just retry, label = text "Försök igen" }
         ]

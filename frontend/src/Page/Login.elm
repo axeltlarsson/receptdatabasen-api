@@ -148,7 +148,7 @@ viewUserNameInput invalidCredentials active name =
             [ userIcon
             , Input.username
                 ([ Events.onLoseFocus BlurredUserName
-                 , Border.rounded 2
+                 , Border.rounded 6
                  , Element.htmlAttribute (HtmlAttributes.name "username")
                  , Element.htmlAttribute (HtmlAttributes.id "username")
                  , Element.htmlAttribute (HtmlAttributes.attribute "autocomplete" "username webauthn")
@@ -186,7 +186,7 @@ viewPasswordInput invalidCredentials active password =
             , Input.currentPassword
                 ([ Events.onLoseFocus BlurredPassword
                  , Element.htmlAttribute (onEnter SubmitForm)
-                 , Border.rounded 2
+                 , Border.rounded 6
                  , Element.htmlAttribute (HtmlAttributes.name "password")
                  , Element.htmlAttribute (HtmlAttributes.id "password")
                  , Element.htmlAttribute (HtmlAttributes.attribute "autocomplete" "current-password webauthn")
@@ -208,7 +208,7 @@ viewPasswordInput invalidCredentials active password =
 viewSubmitButton : Element Msg
 viewSubmitButton =
     Input.button
-        (width fill :: Palette.button Palette.green)
+        (width fill :: Palette.button Palette.action)
         { onPress = Just SubmitForm
         , label = el [ centerX ] (text "Logga in")
         }
@@ -229,7 +229,7 @@ viewPasskeyAuthErrors passkeyAuth =
         AuthCompleteFailed err ->
             let
                 alertIcon =
-                    el [ paddingEach { left = 0, right = 10, top = 0, bottom = 0 }, Font.color Palette.red ]
+                    el [ paddingEach { left = 0, right = 10, top = 0, bottom = 0 }, Font.color Palette.danger ]
                         (FeatherIcons.alertTriangle |> FeatherIcons.toHtml [] |> Element.html)
             in
             case err of
@@ -237,7 +237,7 @@ viewPasskeyAuthErrors passkeyAuth =
                     column [ spacing 10, Font.family [ Font.typeface "Courier New", Font.monospace ] ]
                         [ row [ Font.heavy ]
                             [ alertIcon
-                            , el [ Font.color Palette.red ] (text "Kunde ej logga in!")
+                            , el [ Font.color Palette.danger ] (text "Kunde ej logga in!")
                             ]
                         , text "Har du valt rätt passkey?"
                         ]

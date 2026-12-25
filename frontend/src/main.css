@@ -9,13 +9,7 @@
   height: inherit;
 }
 
-.editor-toolbar {
-  border-top-left-radius: 2px;
-  border-top-right-radius: 2px;
-}
 .CodeMirror {
-  border-bottom-left-radius: 2px;
-  border-bottom-right-radius: 2px;
   line-height: 22px;
 }
 .cm-header-1 {
@@ -107,13 +101,13 @@ keep-awake input {
   width: 24px;
   height: 24px;
   margin: 0;
-  accent-color: #1a1110;
+  accent-color: #0b7d73;
 }
 
 /* elm-ui shows focus faintly, and not at all on links */
 a:focus-visible,
 [role='button']:focus-visible,
 [role='checkbox']:focus-visible {
-  outline: 3px solid #1a1110 !important;
+  outline: 3px solid #0b7d73 !important;
   outline-offset: 2px;
 }

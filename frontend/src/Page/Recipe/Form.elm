@@ -277,7 +277,7 @@ viewTitleInput validationActive title =
         [ Input.multiline
             ([ Font.size Palette.xxLarge
              , Font.semiBold
-             , Border.rounded 2
+             , Border.rounded 6
              , Events.onLoseFocus BlurredTitle
              ]
                 ++ errorBorder validationActive title titleValidator
@@ -302,7 +302,7 @@ viewImagesInput imagesDict tooManyError =
     let
         uploadButton =
             Input.button
-                (centerX :: centerY :: Palette.button Palette.green)
+                (centerX :: centerY :: Palette.quietButton Palette.nearBlack)
                 { onPress = Just ImagesUploadClicked
                 , label =
                     row [ spacing 10 ] [ icon FeatherIcons.upload, text "Ladda upp bilder" ]
@@ -313,7 +313,7 @@ viewImagesInput imagesDict tooManyError =
             el
                 [ Border.color Palette.lightGrey
                 , Border.width 1
-                , Border.rounded 2
+                , Border.rounded 6
                 , width fill
                 , height (Element.px 400)
                 ]
@@ -324,7 +324,7 @@ viewImagesInput imagesDict tooManyError =
                 [ el
                     [ width fill
                     , height (Element.px 400)
-                    , Border.rounded 2
+                    , Border.rounded 6
                     , imageBackground mainImage
                     ]
                     (viewUploadStatus mainIdx mainImage)
@@ -339,7 +339,7 @@ viewImagesInput imagesDict tooManyError =
                                 (Input.button
                                     [ width fill
                                     , height fill
-                                    , Border.rounded 2
+                                    , Border.rounded 6
                                     , imageBackground image
                                     , mouseOver [ Border.glow Palette.lightGrey 3 ]
                                     , Region.description "Gör till huvudbild"
@@ -355,10 +355,10 @@ viewImagesInput imagesDict tooManyError =
                     , if tooManyError then
                         Element.paragraph
                             [ padding 10
-                            , Border.rounded 2
+                            , Border.rounded 6
                             , Border.width 1
                             , Border.color Palette.lightGrey
-                            , Font.color Palette.red
+                            , Font.color Palette.danger
                             , Font.regular
                             , Events.onClick DismissTooManyFilesError
                             , Element.pointer
@@ -394,7 +394,7 @@ imageBackground status =
     in
     address
         |> Maybe.map Background.image
-        |> Maybe.withDefault (Background.color Palette.charcoal)
+        |> Maybe.withDefault (Background.color Palette.grey)
 
 
 viewUploadStatus : Int -> UploadStatus -> Element Msg
@@ -449,7 +449,7 @@ viewDescriptionInput validationActive description =
     column [ width fill, spacing 10 ]
         [ Input.multiline
             ([ height (fill |> Element.minimum 120 |> Element.maximum 240)
-             , Border.rounded 2
+             , Border.rounded 6
              , Events.onLoseFocus BlurredDescription
              ]
                 ++ errorBorder validationActive description descriptionValidator
@@ -476,7 +476,7 @@ viewPortionsInput portions =
                 , Element.height (Element.px 2)
                 , Element.centerY
                 , Background.color Palette.grey
-                , Border.rounded 2
+                , Border.rounded 6
                 ]
                 Element.none
             )
@@ -552,14 +552,14 @@ viewTagsInput validationActive newTag tags =
     in
     column [ width fill, spacing 10 ]
         [ row [ width (fill |> Element.maximum 400), spacing 10 ]
-            [ Input.text [ Element.htmlAttribute (onEnter NewTagEntered), Border.rounded 2 ]
+            [ Input.text [ Element.htmlAttribute (onEnter NewTagEntered), Border.rounded 6 ]
                 { onChange = NewTagInputChanged
                 , text = newTag
                 , placeholder = Just (Input.placeholder [] (text "Ny tagg"))
                 , label = Input.labelHidden "Ny tagg"
                 }
             , Input.button
-                (height fill :: Region.description "Lägg till taggen" :: Palette.button Palette.green)
+                (height fill :: Region.description "Lägg till taggen" :: Palette.quietButton Palette.nearBlack)
                 { onPress = Just NewTagEntered, label = plusIcon }
             ]
         , viewValidationError validationActive newTag tagValidator
@@ -570,17 +570,15 @@ viewTagsInput validationActive newTag tags =
 
 viewTag : String -> Element Msg
 viewTag tag =
-    el
-        [ Background.color Palette.grey
-        , Font.color Palette.white
-        , Border.rounded 2
+    Input.button
+        [ Background.color Palette.tint
+        , Border.rounded 6
         , padding 10
-        , Events.onClick (RemoveTag tag)
         , mouseOver [ alpha 0.5 ]
+        , Region.description ("Ta bort taggen " ++ tag)
         , Html.Attributes.title "Ta bort tagg" |> Element.htmlAttribute
-        , Element.pointer
         ]
-        (text tag)
+        { onPress = Just (RemoveTag tag), label = row [ spacing 8 ] [ text tag, FeatherIcons.x |> FeatherIcons.withSize 16 |> FeatherIcons.toHtml [] |> Element.html |> el [] ] }
 
 
 viewSaveButton : Bool -> ValidationStatus -> Element Msg
@@ -600,7 +598,7 @@ viewSaveButton saving status =
 
         _ ->
             Input.button
-                (Palette.button Palette.green)
+                (Palette.button Palette.action)
                 { onPress = Just SubmitForm
                 , label = text "Spara"
                 }
