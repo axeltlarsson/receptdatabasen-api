@@ -17,6 +17,8 @@ Use elm-review to find and remove dead code: `npx elm-review --fix`.
 
 Use `elm-test` to run the unit tests.
 
+After changing `elm.json`, run `elm2nix convert > elm-srcs.nix` and `elm2nix snapshot`, which the Nix build needs.
+
 [Parcel](https://parceljs.org/) is used to bundle the app for prod and to provide a nice dev server.
 
 ## Keys

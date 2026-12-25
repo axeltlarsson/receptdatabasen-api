@@ -23,53 +23,37 @@ as Markdown but need to be processed programmatically for further use.
 
 -}
 
-import Markdown.Block as Block exposing (Block(..), extractInlineText, mapAndAccumulate)
-import Markdown.Parser exposing (parse)
+import Markdown.Block as Block exposing (Block, extractInlineText)
+import Markdown.Parser
 
 
 {-| Parse a raw Markdown string to extract list items as a list of strings.
 -}
 parseIngredients : String -> List String
-parseIngredients markdown =
-    case parse markdown of
-        Ok blocks ->
-            mapAndAccumulate extractLists [] blocks
-                |> Tuple.first
-
-        Err _ ->
-            []
+parseIngredients =
+    Markdown.Parser.parse >> Result.withDefault [] >> Block.foldl (\block items -> items ++ listItems block) []
 
 
-{-| Extract list items from a single block, accumulating results in `soFar`.
-We know valid ingredient markdown comprise only list items and headings, so that's all we look at.
-There are other block types that can safely ignore (e.g. paragraphs, code blocks, etc).
--}
-extractLists : List String -> Block -> ( List String, Block )
-extractLists soFar block =
+listItems : Block -> List String
+listItems block =
     let
-        extractInlinesFromListItem item =
-            case item of
-                Block.ListItem _ inlines ->
-                    extractInlineText inlines
+        inlines child =
+            case child of
+                Block.Paragraph content ->
+                    content
+
+                _ ->
+                    []
+
+        itemText =
+            List.concatMap inlines >> extractInlineText
     in
     case block of
-        Block.UnorderedList items ->
-            let
-                listItems =
-                    List.map extractInlinesFromListItem items
-            in
-            ( List.append soFar listItems, block )
+        Block.UnorderedList _ items ->
+            List.map (\(Block.ListItem _ children) -> itemText children) items
 
-        Block.OrderedList _ items ->
-            let
-                listItems =
-                    List.map extractInlineText items
-            in
-            ( List.append soFar listItems, block )
-
-        Block.Heading _ _ ->
-            -- we ignore headings for now
-            ( soFar, block )
+        Block.OrderedList _ _ items ->
+            List.map itemText items
 
         _ ->
-            ( soFar, block )
+            []

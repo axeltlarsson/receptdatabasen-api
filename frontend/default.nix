@@ -1,7 +1,6 @@
 {
   lib,
   stdenv,
-  path,
   importNpmLock,
   nodejs,
   elmPackages,
@@ -27,11 +26,11 @@ stdenv.mkDerivation {
     inherit nodejs;
   };
 
-  # elm-srcs.nix comes from `elm2nix convert`, and has to follow elm.json
+  # `elm2nix convert` and `elm2nix snapshot` make these, and they have to follow elm.json
   postConfigure = elmPackages.fetchElmDeps {
     elmPackages = import ./elm-srcs.nix;
     elmVersion = elmPackages.elm.version;
-    registryDat = path + "/pkgs/development/compilers/elm/registry.dat";
+    registryDat = ./registry.dat;
   };
 
   buildPhase = ''
