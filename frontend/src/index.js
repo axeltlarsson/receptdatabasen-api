@@ -259,8 +259,8 @@ app.ports.save.subscribe(([name, value]) => {
 app.ports.load.subscribe((name) => {
   // Elm starts to listen in the same step as it asks, so the answer has to come after it
   queueMicrotask(() => {
-    const kept = JSON.parse(localStorage.getItem(name)) || { value: null };
-    app.ports.loaded.send(kept.value);
+    const kept = JSON.parse(localStorage.getItem(name)) || { savedAt: 0, value: null };
+    app.ports.loaded.send({ value: kept.value, age: Date.now() - kept.savedAt });
   });
 });
 

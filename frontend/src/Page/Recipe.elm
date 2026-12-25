@@ -1,4 +1,4 @@
-module Page.Recipe exposing (Model, Msg(..), init, toSession, update, view)
+module Page.Recipe exposing (Model, Msg(..), init, subscriptions, toSession, update, view)
 
 import Api
 import Browser.Dom as Dom
@@ -14,7 +14,6 @@ import Element
         , fill
         , height
         , padding
-        , paddingEach
         , paddingXY
         , paragraph
         , rgba255
@@ -33,14 +32,17 @@ import Element.Lazy exposing (lazy2, lazy4, lazy5)
 import Element.Region as Region
 import FeatherIcons
 import Html.Attributes
+import Json.Decode as Decode
+import Json.Encode as Encode
 import Loading
 import Page.Recipe.Ingredient as Ingredient
 import Page.Recipe.Markdown as Markdown
-import Palette exposing (edges)
+import Palette
 import Recipe exposing (Full, Recipe)
 import Recipe.Slug as Slug exposing (Slug)
 import Route
 import Session exposing (Session)
+import Storage
 import Task
 
 
@@ -91,7 +93,7 @@ init session slug =
               , deletion = NotDeleting
               , listanExportStatus = NotStarted
               }
-            , resetViewport
+            , Cmd.batch [ resetViewport, Storage.load (cookingName slug) ]
             )
 
         Nothing ->
@@ -335,14 +337,20 @@ viewDescription description =
 
 viewInstructions : String -> Dict Int Bool -> Bool -> Int -> Element Msg
 viewInstructions instructions checkboxStatus isScaled portions =
-    column [ alignTop, alignLeft, width fill, Font.color Palette.nearBlack ]
+    column [ alignTop, alignLeft, width fill, spacing 20, Font.color Palette.nearBlack ]
         [ el [ Region.heading 2, Font.size Palette.xLarge ] (text "Gör så här")
         , if isScaled then
-            paragraph [ Font.light, paddingEach { edges | top = 20 } ] [ text ("Stegen är skrivna för " ++ portionsText portions ++ ".") ]
+            paragraph [ Font.light ] [ text ("Stegen är skrivna för " ++ portionsText portions ++ ".") ]
 
           else
             Element.none
-        , el [ paddingXY 0 20 ] (paragraph [] [ viewMarkdown 1 True instructions checkboxStatus ])
+        , paragraph [] [ viewMarkdown 1 True instructions checkboxStatus ]
+        , if Dict.values checkboxStatus |> List.any identity then
+            Input.button [ Font.light, Font.underline, paddingXY 0 10 ]
+                { onPress = Just ClickedUntickAll, label = text "Avmarkera alla" }
+
+          else
+            Element.none
         ]
 
 
@@ -522,6 +530,8 @@ viewButtons deletion =
 type Msg
     = LoadedRecipe (Result Api.ServerError (Recipe Full))
     | ClickedCheckbox Int Bool
+    | ClickedUntickAll
+    | GotCooking { value : Decode.Value, age : Int }
     | ClickedTryAgain
     | ClickedDelete
     | ClickedConfirmedDelete
@@ -548,7 +558,7 @@ update msg model =
                         |> Recipe.contents
                         |> .portions
               }
-            , Cmd.none
+            , Storage.load (cookingName model.slug)
             )
 
         LoadedRecipe (Err error) ->
@@ -564,7 +574,18 @@ update msg model =
                     ( { model | recipe = Failed error }, Cmd.none )
 
         ClickedCheckbox idx checked ->
-            ( { model | checkboxStatus = Dict.update idx (\_ -> Just checked) model.checkboxStatus }, Cmd.none )
+            keepCooking { model | checkboxStatus = Dict.insert idx checked model.checkboxStatus }
+
+        ClickedUntickAll ->
+            keepCooking { model | checkboxStatus = Dict.empty }
+
+        GotCooking { value, age } ->
+            case ( Decode.decodeValue cookingDecoder value, age < twoDays ) of
+                ( Ok continue, True ) ->
+                    ( continue model, Cmd.none )
+
+                _ ->
+                    ( model, Cmd.none )
 
         ClickedTryAgain ->
             ( { model | recipe = Loading }, Recipe.fetch model.slug LoadedRecipe )
@@ -613,10 +634,10 @@ update msg model =
             ( { model | listanExportStatus = ExportFailed error }, Cmd.none )
 
         DecrementPortions ->
-            ( { model | scaledPortions = max (model.scaledPortions - 1) 1 }, Cmd.none )
+            keepCooking { model | scaledPortions = max (model.scaledPortions - 1) 1 }
 
         IncrementPortions ->
-            ( { model | scaledPortions = min (model.scaledPortions + 1) 100 }, Cmd.none )
+            keepCooking { model | scaledPortions = min (model.scaledPortions + 1) 100 }
 
         ResetPortions ->
             case model.recipe of
@@ -625,7 +646,7 @@ update msg model =
                         portions =
                             recipe |> Recipe.contents |> .portions
                     in
-                    ( { model | scaledPortions = portions }, Cmd.none )
+                    keepCooking { model | scaledPortions = portions }
 
                 _ ->
                     ( model, Cmd.none )
@@ -641,6 +662,66 @@ update msg model =
 
         SetViewport ->
             ( model, Cmd.none )
+
+
+
+-- COOKING
+
+
+cookingName : Slug -> String
+cookingName slug =
+    "cooking " ++ Slug.toString slug
+
+
+{-| So that the phone can be used for other things while you cook
+-}
+keepCooking : Model -> ( Model, Cmd Msg )
+keepCooking model =
+    let
+        portions =
+            case model.recipe of
+                Loaded recipe ->
+                    if model.scaledPortions == (Recipe.contents recipe).portions then
+                        Encode.null
+
+                    else
+                        Encode.int model.scaledPortions
+
+                _ ->
+                    Encode.null
+    in
+    ( model
+    , Storage.save
+        ( cookingName model.slug
+        , Encode.object
+            [ ( "portions", portions )
+            , ( "ticked", Dict.filter (\_ ticked -> ticked) model.checkboxStatus |> Dict.keys |> Encode.list Encode.int )
+            ]
+        )
+    )
+
+
+cookingDecoder : Decode.Decoder (Model -> Model)
+cookingDecoder =
+    Decode.map2
+        (\portions ticked model ->
+            { model
+                | scaledPortions = Maybe.withDefault model.scaledPortions portions
+                , checkboxStatus = Dict.fromList (List.map (\idx -> ( idx, True )) ticked)
+            }
+        )
+        (Decode.field "portions" (Decode.nullable Decode.int))
+        (Decode.field "ticked" (Decode.list Decode.int))
+
+
+twoDays : Int
+twoDays =
+    2 * 24 * 60 * 60 * 1000
+
+
+subscriptions : Model -> Sub Msg
+subscriptions _ =
+    Storage.loaded GotCooking
 
 
 
