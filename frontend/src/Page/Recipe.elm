@@ -127,8 +127,13 @@ view model =
                     }
 
                 Failed err ->
-                    { title = "Kunde ej hämta recept"
-                    , content = Api.viewServerError "Kunde ej hämta recept" err
+                    { title = "Kunde inte hämta receptet"
+                    , content =
+                        if Api.httpStatus err == Just 406 then
+                            paragraph [ padding 10 ] [ text "Receptet finns inte. Det kan ha bytt namn eller tagits bort." ]
+
+                        else
+                            Api.viewRetry "Kunde inte hämta receptet" ClickedTryAgain err
                     }
 
                 Loaded recipe ->
@@ -389,7 +394,7 @@ viewAddToShoppingList listanExportStatus =
                 [ wrapIcon FeatherIcons.check, row [] [ text "Tillagd i listan ", el [ Font.italic ] (text name), text " ✨" ] ]
 
         ExportFailed err ->
-            el [ padding 10 ] (Api.viewServerError "Kunde ej lägga till i listan" err)
+            Api.viewRetry "Kunde inte lägga till i listan" ClickedAddToShoppingList err
 
 
 wrapIcon : FeatherIcons.Icon -> Element msg
@@ -516,6 +521,7 @@ viewButtons deletion =
 type Msg
     = LoadedRecipe (Result Api.ServerError (Recipe Full))
     | ClickedCheckbox Int Bool
+    | ClickedTryAgain
     | ClickedDelete
     | ClickedConfirmedDelete
     | ClickedCancelDelete
@@ -558,6 +564,9 @@ update msg model =
 
         ClickedCheckbox idx checked ->
             ( { model | checkboxStatus = Dict.update idx (\_ -> Just checked) model.checkboxStatus }, Cmd.none )
+
+        ClickedTryAgain ->
+            ( { model | recipe = Loading }, Recipe.fetch model.slug LoadedRecipe )
 
         ClickedDelete ->
             ( { model | deletion = AskingToDelete }, Cmd.none )
