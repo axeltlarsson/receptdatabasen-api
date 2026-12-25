@@ -302,13 +302,7 @@ viewImagesInput imagesDict tooManyError =
     let
         uploadButton =
             Input.button
-                [ centerX
-                , centerY
-                , padding 10
-                , Background.color Palette.green
-                , Border.rounded 2
-                , Font.color Palette.white
-                ]
+                (centerX :: centerY :: Palette.button Palette.green)
                 { onPress = Just ImagesUploadClicked
                 , label =
                     row [ spacing 10 ] [ icon FeatherIcons.upload, text "Ladda upp bilder" ]
@@ -565,13 +559,7 @@ viewTagsInput validationActive newTag tags =
                 , label = Input.labelHidden "Ny tagg"
                 }
             , Input.button
-                [ Background.color Palette.green
-                , padding 10
-                , height fill
-                , Border.rounded 2
-                , Font.color Palette.white
-                , Region.description "Lägg till taggen"
-                ]
+                (height fill :: Region.description "Lägg till taggen" :: Palette.button Palette.green)
                 { onPress = Just NewTagEntered, label = plusIcon }
             ]
         , viewValidationError validationActive newTag tagValidator
@@ -600,7 +588,7 @@ viewSaveButton saving status =
     let
         inactive label =
             Input.button
-                [ Background.color Palette.grey, Border.rounded 2, padding 10, Font.color Palette.white ]
+                (Palette.button Palette.grey)
                 { onPress = Nothing, label = text label }
     in
     case ( saving, status ) of
@@ -612,7 +600,7 @@ viewSaveButton saving status =
 
         _ ->
             Input.button
-                [ Background.color Palette.green, Border.rounded 2, padding 10, Font.color Palette.white ]
+                (Palette.button Palette.green)
                 { onPress = Just SubmitForm
                 , label = text "Spara"
                 }

@@ -2,7 +2,6 @@ module Page.Login exposing (Model, Msg, init, subscriptions, toSession, update, 
 
 import Api exposing (ServerError, expectJsonWithBody, viewServerError)
 import Element exposing (Element, centerX, column, el, fill, padding, paddingEach, row, spacing, text, width)
-import Element.Background as Background
 import Element.Border as Border
 import Element.Events as Events
 import Element.Font as Font
@@ -209,7 +208,7 @@ viewPasswordInput invalidCredentials active password =
 viewSubmitButton : Element Msg
 viewSubmitButton =
     Input.button
-        [ width fill, Background.color Palette.green, Border.rounded 2, padding 10, Font.color Palette.white ]
+        (width fill :: Palette.button Palette.green)
         { onPress = Just SubmitForm
         , label = el [ centerX ] (text "Logga in")
         }

@@ -182,11 +182,7 @@ viewProfile profileStatus =
 viewLogoutButton : Element Msg
 viewLogoutButton =
     Input.button
-        [ Background.color Palette.blush
-        , Border.rounded 2
-        , padding 10
-        , Font.color Palette.white
-        ]
+        (Palette.button Palette.blush)
         { onPress = Just LogoutBtnPressed, label = row [ spacing 10 ] [ wrapIcon FeatherIcons.logOut, text "Logga ut" ] }
 
 
@@ -342,7 +338,7 @@ viewPasskeyCreation passkeySupport =
         Supported ->
             row [ Element.alignTop ]
                 [ Input.button
-                    [ width fill, Background.color Palette.green, Border.rounded 2, padding 10, Font.color Palette.white ]
+                    (width fill :: Palette.button Palette.green)
                     { onPress = Just CreatePasskeyPressed
                     , label = row [] [ createIcon, text "Skapa en ny passkey" ]
                     }
@@ -385,7 +381,7 @@ viewPasskeyAuthentication auth =
         NotRequested ->
             row []
                 [ Input.button
-                    [ width fill, Background.color Palette.green, Border.rounded 2, padding 10, Font.color Palette.white ]
+                    (width fill :: Palette.button Palette.green)
                     { onPress = Just AuthPasskeyPressed
                     , label = row [] [ wrapIcon FeatherIcons.key, text "Autentisera med passkey" ]
                     }
