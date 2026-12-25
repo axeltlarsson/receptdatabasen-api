@@ -1,7 +1,6 @@
 import './main.css';
 import './hourglass_loader.css';
 import './fonts.css';
-import EasyMDE from 'easymde';
 import { Elm } from './elm-bridge';
 
 const flags = { width: window.innerWidth, height: window.innerHeight };
@@ -248,10 +247,22 @@ app.ports.passkeyPortSender.subscribe((message) => {
 });
 
 class EasyMDEditor extends HTMLElement {
-  connectedCallback() {
-    const textArea = document.createElement('textarea');
-    this.appendChild(textArea);
+  async connectedCallback() {
     const id = this.getAttribute('id');
+    const send = (type, value) => app.ports.editorPortReceiver.send({ type, id, value });
+
+    // Works by itself too, if the editor can't be loaded
+    const textArea = document.createElement('textarea');
+    textArea.value = this.getAttribute('initialValue');
+    textArea.placeholder = this.getAttribute('placeholder');
+    textArea.addEventListener('input', () => send('change', textArea.value));
+    textArea.addEventListener('blur', () => send('blur'));
+    this.appendChild(textArea);
+
+    const { default: EasyMDE } = await import('./editor');
+    // not while you're writing, since the focus would be lost
+    if (document.activeElement === textArea) await new Promise((left) => textArea.addEventListener('blur', left, { once: true }));
+
     const enableYoutube = this.getAttribute('youtube');
     const enableInstagram = this.getAttribute('instagram');
 
@@ -320,26 +331,11 @@ class EasyMDEditor extends HTMLElement {
       toolbar: options.toolbar,
       spellChecker: false,
       placeholder: this.getAttribute('placeholder'),
-      initialValue: this.getAttribute('initialValue'),
       promptURLs: true,
     });
 
-    easyMDE.codemirror.on('change', () => {
-      const msg = {
-        type: 'change',
-        id,
-        value: easyMDE.value(),
-      };
-      app.ports.editorPortReceiver.send(msg);
-    });
-
-    easyMDE.codemirror.on('blur', () => {
-      const msg = {
-        type: 'blur',
-        id,
-      };
-      app.ports.editorPortReceiver.send(msg);
-    });
+    easyMDE.codemirror.on('change', () => send('change', easyMDE.value()));
+    easyMDE.codemirror.on('blur', () => send('blur'));
   }
 
   static get observedAttributes() {
