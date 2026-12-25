@@ -5,6 +5,7 @@ import Json.Decode as Decode
 import Recipe.Slug
 import Route
 import Test exposing (..)
+import Url
 
 
 
@@ -60,4 +61,22 @@ all =
                         Route.toString (Route.Login Nothing)
                 in
                 Expect.equal actual "/login"
+        , test "Titles with characters that mean something in an address survive the way there and back" <|
+            \_ ->
+                let
+                    routes =
+                        [ "fläskpannkaka i ugn"
+                        , "Crispy Gnocchi & Cucumber Salad"
+                        , "Esquites / grillad majssallad"
+                        , "Hollandaisesås\nhttps://www.arla.se/recept/hollandaisesas/"
+                        , "100% choklad? #1 + grädde"
+                        ]
+                            |> List.map Recipe.Slug.Slug
+                            |> List.concatMap (\slug -> [ Route.Recipe slug, Route.EditRecipe slug, Route.Login (Just slug) ])
+
+                    thereAndBack route =
+                        Url.fromString ("https://recept.example" ++ Route.toString route)
+                            |> Maybe.andThen Route.fromUrl
+                in
+                Expect.equal (List.map Just routes) (List.map thereAndBack routes)
         ]

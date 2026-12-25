@@ -1,6 +1,7 @@
 module Recipe.Slug exposing (Slug(..), decoder, toString, urlParser)
 
 import Json.Decode as Decode exposing (Decoder)
+import Url
 import Url.Parser exposing (Parser)
 
 
@@ -8,6 +9,8 @@ import Url.Parser exposing (Parser)
 -- TYPES
 
 
+{-| A recipe's title as it is, never percent-encoded. That's done where an address is made
+-}
 type Slug
     = Slug String
 
@@ -18,7 +21,7 @@ type Slug
 
 urlParser : Parser (Slug -> a) a
 urlParser =
-    Url.Parser.custom "SLUG" (\str -> Just (Slug str))
+    Url.Parser.custom "SLUG" (Url.percentDecode >> Maybe.map Slug)
 
 
 decoder : Decoder Slug

@@ -13,7 +13,6 @@ import Recipe.Slug as Slug exposing (Slug)
 import Route
 import Session exposing (Session)
 import Task
-import Url
 
 
 port editorPortReceiver : (Decode.Value -> msg) -> Sub msg
@@ -127,11 +126,7 @@ view model =
                 skeleton Nothing (Element.html Loading.animation)
 
             LoadingFailed slug ->
-                let
-                    title =
-                        Maybe.withDefault "" (Url.percentDecode (Slug.toString slug))
-                in
-                skeleton Nothing <| text (title ++ "Kunde ej ladda in receptet")
+                skeleton Nothing <| text ("Kunde ej ladda in receptet " ++ Slug.toString slug)
 
             Editing _ serverError form ->
                 skeleton serverError <| Form.view form

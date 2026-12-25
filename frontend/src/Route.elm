@@ -65,7 +65,7 @@ toString page =
             Url.Builder.absolute [ "editor" ] []
 
         EditRecipe slug ->
-            Url.Builder.absolute [ "editor", Slug.toString slug ] []
+            Url.Builder.absolute [ "editor", Url.percentEncode (Slug.toString slug) ] []
 
         Login (Just slug) ->
             Url.Builder.absolute [ "login" ] [ Url.Builder.string "redirect" <| Slug.toString slug ]
