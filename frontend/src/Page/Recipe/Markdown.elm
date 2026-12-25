@@ -40,7 +40,7 @@ import Url
 -}
 renderWithTaskList : String -> Dict Int Bool -> (Int -> Bool -> msg) -> Result String (List (Element msg))
 renderWithTaskList =
-    stepsToList >> renderMarkdown True
+    stepsToList >> render allListsAsTaskList
 
 
 {-| Without the indentation, since Markdown takes indented text for code, which isn't shown
@@ -61,57 +61,19 @@ stepsToList markdown =
 {-| render after first applying a mapping function over the list items in the markdown
 -}
 renderWithMapping : String -> (String -> String) -> (Int -> Bool -> msg) -> Result String (List (Element msg))
-renderWithMapping markdown mapper clickedCheckbox =
-    markdown
-        |> Markdown.Parser.parse
-        |> Result.mapError (\e -> e |> List.map Markdown.Parser.deadEndToString |> String.join "\n")
-        |> Result.map (mapListItems mapper)
-        |> Result.map addListIndexMetadata
+renderWithMapping markdown mapper =
+    render (mapListItems mapper) markdown Dict.empty
+
+
+render : (List Block -> List Block) -> String -> Dict Int Bool -> (Int -> Bool -> msg) -> Result String (List (Element msg))
+render change markdown checkboxStatus clickedCheckbox =
+    Markdown.Parser.parse markdown
+        |> Result.mapError (List.map Markdown.Parser.deadEndToString >> String.join "\n")
+        |> Result.map (change >> List.indexedMap (\i block -> ( block, i )))
         |> Result.andThen
             (Markdown.Renderer.renderWithMeta
-                (\maybeListIdx ->
-                    { renderer | unorderedList = unorderedList (Maybe.withDefault 0 maybeListIdx) Dict.empty clickedCheckbox }
-                )
+                (\blockIndex -> { renderer | unorderedList = unorderedList blockIndex checkboxStatus clickedCheckbox })
             )
-
-
-renderMarkdown : Bool -> String -> Dict Int Bool -> (Int -> Bool -> msg) -> Result String (List (Element msg))
-renderMarkdown alwaysTaskList markdown checkboxStatus clickedCheckbox =
-    markdown
-        |> Markdown.Parser.parse
-        |> (if alwaysTaskList then
-                Result.map allListsAsTaskList
-
-            else
-                Result.map identity
-           )
-        |> Result.map addListIndexMetadata
-        |> Result.mapError (\e -> e |> List.map Markdown.Parser.deadEndToString |> String.join "\n")
-        |> Result.andThen
-            (Markdown.Renderer.renderWithMeta
-                (\maybeListIdx ->
-                    { renderer | unorderedList = unorderedList (Maybe.withDefault 0 maybeListIdx) checkboxStatus clickedCheckbox }
-                )
-            )
-
-
-{-| Give a unique index to each list in the markdown - so that I can render them with a unique event handler
-later on
--}
-addListIndexMetadata : List Block -> List ( Block, Maybe Int )
-addListIndexMetadata blocks =
-    blocks
-        |> Block.mapAndAccumulate
-            (\sofar block ->
-                case block of
-                    Block.UnorderedList _ ->
-                        ( sofar + 1, ( block, Just sofar ) )
-
-                    _ ->
-                        ( sofar, ( block, Nothing ) )
-            )
-            1
-        |> Tuple.second
 
 
 {-| Turn all lists into task lists - useful so that people don't have to write the fiddly markdown for that
@@ -122,8 +84,8 @@ allListsAsTaskList =
         (Block.walk
             (\block ->
                 case block of
-                    Block.UnorderedList listItems ->
-                        Block.UnorderedList
+                    Block.UnorderedList _ listItems ->
+                        Block.UnorderedList Block.Tight
                             (List.map
                                 (\listItem ->
                                     case listItem of
@@ -136,10 +98,10 @@ allListsAsTaskList =
                                 listItems
                             )
 
-                    Block.OrderedList start items ->
-                        Block.UnorderedList
+                    Block.OrderedList _ start items ->
+                        Block.UnorderedList Block.Tight
                             (List.indexedMap
-                                (\i item -> ListItem IncompleteTask (Block.Text (String.fromInt (start + i) ++ ". ") :: item))
+                                (\i item -> ListItem IncompleteTask (Block.Paragraph [ Block.Text (String.fromInt (start + i) ++ ". ") ] :: item))
                                 items
                             )
 
@@ -151,54 +113,27 @@ allListsAsTaskList =
 
 mapListItems : (String -> String) -> List Block -> List Block
 mapListItems mappingFun =
+    let
+        mapText block =
+            case block of
+                Block.Paragraph inlines ->
+                    Block.Paragraph [ Block.Text (mappingFun (extractInlineText inlines)) ]
+
+                _ ->
+                    block
+    in
     List.map
         (Block.walk
             (\block ->
                 case block of
-                    Block.UnorderedList listItems ->
-                        Block.UnorderedList
-                            (List.map
-                                (\listItem ->
-                                    let
-                                        transformed is =
-                                            Block.Text (mappingFun (extractInlineText is))
-                                    in
-                                    case listItem of
-                                        ListItem NoTask inlines ->
-                                            ListItem NoTask [ transformed inlines ]
-
-                                        ListItem IncompleteTask inlines ->
-                                            ListItem IncompleteTask [ transformed inlines ]
-
-                                        ListItem CompletedTask inlines ->
-                                            ListItem CompletedTask [ transformed inlines ]
-                                )
-                                listItems
-                            )
+                    Block.UnorderedList _ listItems ->
+                        Block.UnorderedList Block.Tight
+                            (List.map (\(ListItem task children) -> ListItem task (List.map mapText children)) listItems)
 
                     _ ->
                         block
             )
         )
-
-
-all : (Block -> Bool) -> String -> Bool
-all predicate markdown =
-    let
-        astResult =
-            Markdown.Parser.parse markdown
-    in
-    case astResult of
-        Ok blocks ->
-            blocks
-                |> Block.foldl
-                    (\block soFar ->
-                        soFar && predicate block
-                    )
-                    True
-
-        Err _ ->
-            False
 
 
 parsingErrors : String -> Maybe String
@@ -237,20 +172,20 @@ linesToList =
 
 
 onlyListAndHeading : String -> Bool
-onlyListAndHeading input =
-    all
-        (\block ->
+onlyListAndHeading =
+    let
+        allowed block =
             case block of
                 Block.Heading _ _ ->
                     True
 
-                Block.UnorderedList _ ->
+                Block.UnorderedList _ _ ->
                     True
 
                 _ ->
                     False
-        )
-        input
+    in
+    Markdown.Parser.parse >> Result.map (List.all allowed) >> Result.withDefault False
 
 
 overflowWrap : Element.Attribute msg
@@ -266,6 +201,7 @@ renderer =
     , text = \t -> paragraph [ overflowWrap ] [ text t ]
     , strong = paragraph [ Font.bold ]
     , emphasis = paragraph [ Font.italic ]
+    , strikethrough = paragraph [ Font.strike ]
     , codeSpan = text
     , link =
         \{ destination } body ->
@@ -393,7 +329,7 @@ heading { level, children } =
 
 
 unorderedList : Int -> Dict Int Bool -> (Int -> Bool -> msg) -> List (ListItem (Element msg)) -> Element msg
-unorderedList indexOffset checkboxStatus clickedCheckbox items =
+unorderedList blockIndex checkboxStatus clickedCheckbox items =
     let
         circleIcon =
             el [ alignTop ]
@@ -447,10 +383,10 @@ unorderedList indexOffset checkboxStatus clickedCheckbox items =
                                 bullet children
 
                             IncompleteTask ->
-                                taskItem ((idx + 100) * indexOffset) children False
+                                taskItem (1000 * blockIndex + idx) children False
 
                             CompletedTask ->
-                                taskItem ((idx + 100) * indexOffset) children True
+                                taskItem (1000 * blockIndex + idx) children True
                         )
                 )
         )

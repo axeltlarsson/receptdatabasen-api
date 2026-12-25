@@ -1,7 +1,7 @@
 module MarkdownTest exposing (all)
 
 import Expect
-import Page.Recipe.Markdown exposing (linesToList, stepsToList)
+import Page.Recipe.Markdown exposing (linesToList, renderWithMapping, stepsToList)
 import Recipe.IngredientsParser exposing (parseIngredients)
 import Test exposing (..)
 
@@ -37,4 +37,9 @@ all =
             \_ ->
                 stepsToList "* Blanda allt:\n\t* 1 chili\n    * 2 msk soja"
                     |> Expect.equal "* Blanda allt:\n* 1 chili\n* 2 msk soja"
+        , test "is shown once" <|
+            \_ ->
+                renderWithMapping "- 1 ägg\n- 2 dl mjölk" identity (\_ _ -> ())
+                    |> Result.map List.length
+                    |> Expect.equal (Ok 1)
         ]

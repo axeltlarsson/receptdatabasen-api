@@ -1,7 +1,7 @@
 {
   "dillonkearns/elm-markdown" = {
-    sha256 = "1i158fia4b95qzkzi8li92rl7dcwrdwf787an2y4rbfxasqd21x0";
-    version = "5.1.1";
+    sha256 = "0gmajcqih4fam4ydjkc10lz4sh9rig1vq2k1jz748jijwngbbhha";
+    version = "7.0.1";
   };
   "elm/browser" = {
     sha256 = "0nagb9ajacxbbg985r4k9h0jadqpp0gp84nm94kcgbr5sf8i9x13";
@@ -16,16 +16,16 @@
     version = "1.0.5";
   };
   "elm/html" = {
-    sha256 = "1n3gpzmpqqdsldys4ipgyl1zacn0kbpc3g4v3hdpiyfjlgh8bf3k";
-    version = "1.0.0";
+    sha256 = "0ljwld3yk682qimkwdsbf4vb3fsv3y2hlisym94i705gx18dz6l8";
+    version = "1.0.1";
   };
   "elm/http" = {
     sha256 = "008bs76mnp48b4dw8qwjj4fyvzbxvlrl4xpa2qh1gg2kfwyw56v1";
     version = "2.0.0";
   };
   "elm/json" = {
-    sha256 = "0kjwrz195z84kwywaxhhlnpl3p251qlbm5iz6byd6jky2crmyqyh";
-    version = "1.1.3";
+    sha256 = "0w1n61m2b9zbwp1yx8zhvir7gqy66mkm22rpq8hmnvgkcwnhxalb";
+    version = "1.1.4";
   };
   "elm/regex" = {
     sha256 = "0lijsp50w7n1n57mjg6clpn9phly8vvs07h0qh2rqcs0f1jqvsa2";
@@ -72,16 +72,16 @@
     version = "1.0.1";
   };
   "elm/virtual-dom" = {
-    sha256 = "1yvb8px2z62xd578ag2q0r5hd1vkz9y7dfkx05355iiy1d7jwq4v";
-    version = "1.0.3";
+    sha256 = "17lw4iz7wli3ad4kkm32qm0bl1m1kqzwa4xivmb4sxi1ynwnla5r";
+    version = "1.0.6";
   };
   "rtfeldman/elm-hex" = {
     sha256 = "1y0aa16asvwdqmgbskh5iba6psp43lkcjjw9mgzj3gsrg33lp00d";
     version = "1.0.0";
   };
   "elm-explorations/test" = {
-    sha256 = "0x2vjclcnka83awn4846cp78qkd9x4s3n6sjrvrirdiixahfm6g1";
-    version = "2.1.1";
+    sha256 = "15ayrylxancgjbdnmb0x7297vx86mn7206mdzihbf1yr4g6hlq3i";
+    version = "2.2.1";
   };
   "elm/random" = {
     sha256 = "138n2455wdjwa657w6sjq18wx2r0k60ibpc4frhbqr50sncxrfdl";

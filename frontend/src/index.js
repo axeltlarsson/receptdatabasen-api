@@ -77,7 +77,7 @@ const base64urlToBuffer = (baseurl64String) => {
 
 const getBrowserInfo = () => {
   const { userAgent, vendor } = navigator;
-  let browser = '';
+  let browser;
 
   // Detecting browser name
   if (userAgent.includes('Firefox')) {
@@ -96,7 +96,7 @@ const getBrowserInfo = () => {
 
   // OS Detection
   let osVersion = '';
-  let os = '';
+  let os;
   if (userAgent.includes('Win')) {
     os = 'Windows';
     const match = userAgent.match(/Windows NT (\d+\.\d+)/);
@@ -293,7 +293,7 @@ class EasyMDEditor extends HTMLElement {
     }
 
     const youtubeVideoId = (url) => {
-      const re = /(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/gi;
+      const re = /(?:youtube\.com\/(?:[^/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?/\s]{11})/gi;
       const res = re.exec(url);
       if (!res) {
         return null;
