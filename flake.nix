@@ -63,8 +63,8 @@
           import-prod = pkgs.writeShellApplication {
             name = "import-prod";
             runtimeInputs = [
-              pkgs.docker
-              pkgs.docker-compose
+              pkgs.gnused
+              pkgs.openssh
               pkgs.postgresql_19
             ];
             text = pkgs.lib.strings.fileContents ./scripts/import_prod_db.sh;

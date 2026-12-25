@@ -23,13 +23,11 @@ fswatch -0 --batch-marker=batch openresty db frontend | while read -rd "" event;
 		# Process the batch
 		if $openresty_changed; then
 			echo -e "\e[1;34m[Openresty]\e[0m Source files in 'openresty/' have changed. Reloading configuration..."
-			# docker compose kill -s SIGHUP openresty
 			kill -s SIGHUP "$openresty_pid"
 		fi
 		if $db_changed; then
 			echo -e "\e[1;32m[Database]\e[0m Source files in 'db/' have changed. Reloading configuration..."
 			./scripts/reload_db.sh
-			# docker compose kill -s SIGUSR1 postgrest
 			kill -s SIGUSR1 "$postgrest_pid"
 		fi
 		if $fe_changed; then
