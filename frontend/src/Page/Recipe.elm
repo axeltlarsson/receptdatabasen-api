@@ -121,7 +121,7 @@ view model =
 
                 Failed err ->
                     { title = "Kunde ej hämta recept"
-                    , content = Api.viewServerError "" err
+                    , content = Api.viewServerError "Kunde ej hämta recept" err
                     }
 
                 Loaded recipe ->
