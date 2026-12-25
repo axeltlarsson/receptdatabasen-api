@@ -492,7 +492,7 @@ viewIngredientsEditor validationActive ingredients =
             (Html.node "easy-mde"
                 [ Html.Attributes.id "ingredients-editor"
                 , Html.Attributes.attribute "label" "Ingredienser"
-                , Html.Attributes.attribute "placeholder" "Fyll i en lista av ingredienser..."
+                , Html.Attributes.attribute "placeholder" "En ingrediens per rad, till exempel 2 dl mjölk"
                 , Html.Attributes.attribute "options" options
                 , Html.Attributes.attribute "initialValue" ingredients
                 ]
@@ -1021,11 +1021,15 @@ descriptionValidator =
 
 ingredientsMarkdownValidator : Verify.Validator String String String
 ingredientsMarkdownValidator input =
-    if Markdown.onlyListAndHeading input then
-        Ok input
+    let
+        list =
+            Markdown.linesToList input
+    in
+    if Markdown.onlyListAndHeading list then
+        Ok list
 
     else
-        Verify.fail "Skriv ingredienserna i en eller flera listor, eventuellt med rubriker emellan ❤️" input
+        Verify.fail "Skriv en ingrediens per rad. En rad som slutar med kolon blir en rubrik ❤️" input
 
 
 instructionsMarkdownValidator : Verify.Validator String String String

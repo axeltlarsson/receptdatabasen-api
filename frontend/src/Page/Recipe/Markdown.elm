@@ -1,4 +1,4 @@
-module Page.Recipe.Markdown exposing (onlyListAndHeading, parsingErrors, renderWithMapping, renderWithTaskList)
+module Page.Recipe.Markdown exposing (linesToList, onlyListAndHeading, parsingErrors, renderWithMapping, renderWithTaskList)
 
 import Dict exposing (Dict)
 import Element
@@ -190,6 +190,27 @@ parsingErrors markdown =
 
         Err errors ->
             errors |> List.map Markdown.Parser.deadEndToString |> String.join "\n" |> Just
+
+
+{-| Plain text as a list with an item for each line. A line that ends with a colon becomes a heading
+-}
+linesToList : String -> String
+linesToList =
+    let
+        toItem line =
+            if line == "" || List.any (\start -> String.startsWith start line) [ "#", "- ", "*", "+", "<" ] then
+                line
+
+            else if List.any (\start -> String.startsWith start line) [ "-", "–", "•" ] then
+                "- " ++ String.trimLeft (String.dropLeft 1 line)
+
+            else if String.endsWith ":" line then
+                "## " ++ String.dropRight 1 line
+
+            else
+                "- " ++ line
+    in
+    String.lines >> List.map (String.trim >> toItem) >> String.join "\n"
 
 
 onlyListAndHeading : String -> Bool
