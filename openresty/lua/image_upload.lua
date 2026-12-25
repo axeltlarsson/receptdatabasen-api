@@ -27,11 +27,6 @@ local function file_ext(mime_type)
   return mime_type_map[mime_type]
 end
 
-local function file_name()
-  local r = ngx.now() + math.random()
-  return ngx.md5(tostring(r))
-end
-
 -- Check if FILE_UPLOAD_PATH environment variable is set
 local upload_path = os.getenv("FILE_UPLOAD_PATH")
 if not upload_path then
@@ -53,7 +48,7 @@ if body_data then
     utils.return_error("Content-type does not match sniffed mime type", ngx.HTTP_NOT_ALLOWED)
   end
 
-  local name = file_name()
+  local name = ngx.var.request_id
   -- Save original
   local file_path = upload_path .. "/" .. name
 

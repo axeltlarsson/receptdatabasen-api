@@ -5,8 +5,8 @@
 local utils = require "utils"
 local vips = require "vips"
 
-local sig, size, path, ext =
-    ngx.var.sig, ngx.var.size, ngx.var.path, ngx.var.ext
+local sig, size, path, format =
+    ngx.var.sig, ngx.var.size, ngx.var.path, ngx.var.format
 
 local secret = os.getenv("IMAGE_SERVER_SECRET")              -- secret key
 local images_dir = os.getenv("FILE_UPLOAD_PATH") .. "/"      -- where images are stored
@@ -41,12 +41,15 @@ end
 file:close()
 
 -- Generate deterministic cache filename using MD5
-local dest_fname = cache_dir .. ngx.md5(size .. "/" .. path) .. "." .. ext
+local dest_fname = cache_dir .. ngx.md5(size .. "/" .. path) .. "." .. format
 
 -- Resize the image using libvips and write to cache directory
 local ok, err_vips = pcall(function()
   local image = vips.Image.thumbnail(source_fname, size_num)
-  image:write_to_file(dest_fname)
+  -- renamed when it's whole, since other workers may be reading
+  local new_fname = cache_dir .. ngx.worker.pid() .. "." .. format
+  image:write_to_file(new_fname .. (format == "avif" and "[Q=55,effort=2]" or ""))
+  assert(os.rename(new_fname, dest_fname))
 end)
 
 if not ok then

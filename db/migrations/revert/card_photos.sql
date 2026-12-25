@@ -1,0 +1,1 @@
+-- Revert app:card_photos from pg
