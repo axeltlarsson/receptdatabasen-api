@@ -181,14 +181,13 @@ viewProfile profileStatus =
 
 viewLogoutButton : Element Msg
 viewLogoutButton =
-    el
-        [ width fill
-        , Background.color Palette.blush
+    Input.button
+        [ Background.color Palette.blush
         , Border.rounded 2
         , padding 10
         , Font.color Palette.white
         ]
-        (Input.button [] { onPress = Just LogoutBtnPressed, label = row [ spacing 10 ] [ wrapIcon FeatherIcons.logOut, text "Logga ut" ] })
+        { onPress = Just LogoutBtnPressed, label = row [ spacing 10 ] [ wrapIcon FeatherIcons.logOut, text "Logga ut" ] }
 
 
 wrapIcon : FeatherIcons.Icon -> Element msg
@@ -319,7 +318,7 @@ viewResponsiveTable device zone passkeys =
                                     , el [ Font.family [ Font.monospace ] ] (text (p.lastUsedAt |> Maybe.map formatDate |> Maybe.withDefault ""))
                                     ]
                                 ]
-                            , Input.button [ paddingEach { top = 0, left = 5, right = 10, bottom = 0 }, alignRight, Region.description ("Ta bort passkey " ++ p.name) ]
+                            , Input.button [ padding 9, alignRight, Region.description ("Ta bort passkey " ++ p.name) ]
                                 { onPress = Just (RmPasskeyBtnPressed p.id), label = row [] [ wrapIcon FeatherIcons.x ] }
                             ]
                     )

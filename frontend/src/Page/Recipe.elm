@@ -402,14 +402,14 @@ viewPortions scaledPortions portions =
     let
         decrementButton =
             Input.button
-                [ Border.rounded 20, Region.description "Färre portioner" ]
+                [ Border.rounded 22, padding 9, Region.description "Färre portioner" ]
                 { onPress = Just DecrementPortions
                 , label = wrapIcon FeatherIcons.minusCircle
                 }
 
         incrementButton =
             Input.button
-                [ Border.rounded 20, Region.description "Fler portioner" ]
+                [ Border.rounded 22, padding 9, Region.description "Fler portioner" ]
                 { onPress = Just IncrementPortions
                 , label = wrapIcon FeatherIcons.plusCircle
                 }
@@ -423,7 +423,7 @@ viewPortions scaledPortions portions =
             else
                 []
     in
-    row [ paddingEach { edges | top = 10, bottom = 10 }, spacing 10 ]
+    row [ Element.moveLeft 9 ]
         [ decrementButton
         , row [ Events.onClick ResetPortions, Element.pointer, Element.centerX, width (Element.px 115) ]
             [ el (List.append [ Element.centerX ] scaledAttrs) <| text (portionsText scaledPortions)
