@@ -196,7 +196,7 @@ viewNotice work =
 type Msg
     = FormMsg Form.Msg
     | PortMsg Decode.Value
-    | GotDraft Decode.Value
+    | GotDraft { value : Decode.Value, age : Int }
     | LoadedRecipe (Result ServerError (Recipe Full))
     | ClickedTryAgain
     | SetForm Form.Model Notice
@@ -219,7 +219,7 @@ update msg model =
         ( ClickedTryAgain, _ ) ->
             model.slug |> Maybe.map (initEdit model.session) |> Maybe.withDefault ( model, Cmd.none )
 
-        ( GotDraft value, Editing work ) ->
+        ( GotDraft { value }, Editing work ) ->
             case Decode.decodeValue Form.draftDecoder value of
                 Ok draft ->
                     ( { model | status = Editing { work | form = draft, notice = Restored } }, Cmd.none )

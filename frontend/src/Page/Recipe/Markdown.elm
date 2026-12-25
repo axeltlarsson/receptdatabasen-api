@@ -1,4 +1,4 @@
-module Page.Recipe.Markdown exposing (linesToList, onlyListAndHeading, parsingErrors, renderWithMapping, renderWithTaskList)
+module Page.Recipe.Markdown exposing (linesToList, onlyListAndHeading, parsingErrors, renderWithMapping, renderWithTaskList, stepsToList)
 
 import Dict exposing (Dict)
 import Element
@@ -32,14 +32,30 @@ import Markdown.Html
 import Markdown.Parser
 import Markdown.Renderer
 import Palette exposing (edges)
+import Recipe.IngredientsParser exposing (parseIngredients)
 import Url
 
 
-{-| render markdown to elm-ui - treating all unordered lists as task lists
+{-| render markdown to elm-ui - treating all lists as task lists, and plain text as a list with one step per line
 -}
 renderWithTaskList : String -> Dict Int Bool -> (Int -> Bool -> msg) -> Result String (List (Element msg))
 renderWithTaskList =
-    renderMarkdown True
+    stepsToList >> renderMarkdown True
+
+
+{-| Without the indentation, since Markdown takes indented text for code, which isn't shown
+-}
+stepsToList : String -> String
+stepsToList markdown =
+    let
+        text =
+            String.lines markdown |> List.map String.trimLeft |> String.join "\n"
+    in
+    if List.isEmpty (parseIngredients text) then
+        linesToList text
+
+    else
+        text
 
 
 {-| render after first applying a mapping function over the list items in the markdown
@@ -98,7 +114,7 @@ addListIndexMetadata blocks =
         |> Tuple.second
 
 
-{-| Turn all unordered lists into task lists - useful so that people don't have to write the fiddly markdown for that
+{-| Turn all lists into task lists - useful so that people don't have to write the fiddly markdown for that
 -}
 allListsAsTaskList : List Block -> List Block
 allListsAsTaskList =
@@ -118,6 +134,13 @@ allListsAsTaskList =
                                             item
                                 )
                                 listItems
+                            )
+
+                    Block.OrderedList start items ->
+                        Block.UnorderedList
+                            (List.indexedMap
+                                (\i item -> ListItem IncompleteTask (Block.Text (String.fromInt (start + i) ++ ". ") :: item))
+                                items
                             )
 
                     _ ->

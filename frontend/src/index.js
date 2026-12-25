@@ -1,6 +1,7 @@
 import './main.css';
 import './hourglass_loader.css';
 import './fonts.css';
+import './keep-awake';
 import { Elm } from './elm-bridge';
 
 const flags = { width: window.innerWidth, height: window.innerHeight };
@@ -249,7 +250,7 @@ app.ports.passkeyPortSender.subscribe((message) => {
 app.ports.save.subscribe(([name, value]) => {
   try {
     if (value === null) localStorage.removeItem(name);
-    else localStorage.setItem(name, JSON.stringify(value));
+    else localStorage.setItem(name, JSON.stringify({ savedAt: Date.now(), value }));
   } catch (err) {
     // an error that gets through to Elm stops the whole app
     console.error(err);
@@ -258,7 +259,10 @@ app.ports.save.subscribe(([name, value]) => {
 
 app.ports.load.subscribe((name) => {
   // Elm starts to listen in the same step as it asks, so the answer has to come after it
-  queueMicrotask(() => app.ports.loaded.send(JSON.parse(localStorage.getItem(name))));
+  queueMicrotask(() => {
+    const kept = JSON.parse(localStorage.getItem(name)) || { savedAt: 0, value: null };
+    app.ports.loaded.send({ value: kept.value, age: Date.now() - kept.savedAt });
+  });
 });
 
 class EasyMDEditor extends HTMLElement {
