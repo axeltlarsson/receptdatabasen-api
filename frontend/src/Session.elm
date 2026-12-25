@@ -52,14 +52,14 @@ updateWindowSize session window =
             SessionWithRecipe key (classifyDevice window) theViewport fullRecipe
 
 
-updateViewport : Session -> Dom.Viewport -> Session
+updateViewport : Session -> Maybe Dom.Viewport -> Session
 updateViewport session theViewport =
     case session of
         Session key dev _ ->
-            Session key dev (Just theViewport)
+            Session key dev theViewport
 
         SessionWithRecipe key dev _ fullRecipe ->
-            SessionWithRecipe key dev (Just theViewport) fullRecipe
+            SessionWithRecipe key dev theViewport fullRecipe
 
 
 navKey : Session -> Nav.Key

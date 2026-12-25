@@ -166,9 +166,8 @@ changeRouteTo maybeRoute model =
 
         Just (Route.RecipeList query) ->
             case model of
-                -- Avoid infinite recursion if URL change is in search query for RecipeList
-                RecipeList _ ->
-                    ( model, Cmd.none )
+                RecipeList recipes ->
+                    RecipeList.show query recipes |> updateWith RecipeList GotRecipeListMsg
 
                 _ ->
                     RecipeList.init session query |> updateWith RecipeList GotRecipeListMsg
@@ -229,7 +228,14 @@ update msg model =
         ( GotViewport url viewport, page ) ->
             let
                 newSession =
-                    Session.updateViewport (toSession model) viewport
+                    Session.updateViewport (toSession model) <|
+                        case page of
+                            -- for coming back to the same place in the list
+                            RecipeList _ ->
+                                Just viewport
+
+                            _ ->
+                                Nothing
             in
             ( updateSession page newSession
             , Nav.pushUrl (Session.navKey (toSession model)) (Url.toString url)

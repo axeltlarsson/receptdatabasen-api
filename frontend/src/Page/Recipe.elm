@@ -54,7 +54,7 @@ type alias Model =
     , recipe : Status (Recipe Full)
     , checkboxStatus : Dict Int Bool
     , scaledPortions : Int
-    , toDelete : Bool
+    , deletion : Deletion
     , listanExportStatus : ExportStatus String
     }
 
@@ -64,6 +64,13 @@ type ExportStatus a
     | AwaitingExport
     | ExportedList a
     | ExportFailed Api.ServerError
+
+
+type Deletion
+    = NotDeleting
+    | AskingToDelete
+    | Deleting
+    | DeletionFailed Api.ServerError
 
 
 type Status recipe
@@ -81,7 +88,7 @@ init session slug =
               , slug = slug
               , checkboxStatus = Dict.empty
               , scaledPortions = recipe |> Recipe.contents |> .portions
-              , toDelete = False
+              , deletion = NotDeleting
               , listanExportStatus = NotStarted
               }
             , resetViewport
@@ -93,7 +100,7 @@ init session slug =
               , slug = slug
               , checkboxStatus = Dict.empty
               , scaledPortions = 0
-              , toDelete = False
+              , deletion = NotDeleting
               , listanExportStatus = NotStarted
               }
             , Cmd.batch [ Recipe.fetch slug LoadedRecipe, resetViewport ]
@@ -120,22 +127,24 @@ view model =
                     }
 
                 Failed err ->
-                    { title = "Kunde ej hämta recept"
-                    , content = Api.viewServerError "" err
+                    { title = "Kunde inte hämta receptet"
+                    , content =
+                        if Api.httpStatus err == Just 406 then
+                            paragraph [ padding 10 ] [ text "Receptet finns inte. Det kan ha bytt namn eller tagits bort." ]
+
+                        else
+                            Api.viewRetry "Kunde inte hämta receptet" ClickedTryAgain err
                     }
 
                 Loaded recipe ->
                     let
                         { title } =
                             Recipe.metadata recipe
-
-                        toDelete =
-                            model.toDelete
                     in
                     { title = Slug.toString title
                     , content =
                         viewRecipe model.listanExportStatus
-                            toDelete
+                            model.deletion
                             recipe
                             model.checkboxStatus
                             model.scaledPortions
@@ -181,8 +190,8 @@ paddingPx device =
         30
 
 
-viewRecipe : ExportStatus String -> Bool -> Recipe Full -> Dict Int Bool -> Int -> Element.Device -> Element Msg
-viewRecipe listanExportStatus toDelete recipe checkboxStatus scaledPortions device =
+viewRecipe : ExportStatus String -> Deletion -> Recipe Full -> Dict Int Bool -> Int -> Element.Device -> Element Msg
+viewRecipe listanExportStatus deletion recipe checkboxStatus scaledPortions device =
     let
         { title, description, images } =
             Recipe.metadata recipe
@@ -208,10 +217,7 @@ viewRecipe listanExportStatus toDelete recipe checkboxStatus scaledPortions devi
                 [ lazy4 viewInstructions instructions checkboxStatus (scaledPortions /= portions) portions
                 , lazy4 viewIngredients ingredients scaledPortions portions listanExportStatus
                 ]
-            , row [ spacing 20 ]
-                [ viewEditButton
-                , viewDeleteButton toDelete
-                ]
+            , viewButtons deletion
             ]
         ]
 
@@ -388,7 +394,7 @@ viewAddToShoppingList listanExportStatus =
                 [ wrapIcon FeatherIcons.check, row [] [ text "Tillagd i listan ", el [ Font.italic ] (text name), text " ✨" ] ]
 
         ExportFailed err ->
-            el [ padding 10 ] (Api.viewServerError "Kunde ej lägga till i listan" err)
+            Api.viewRetry "Kunde inte lägga till i listan" ClickedAddToShoppingList err
 
 
 wrapIcon : FeatherIcons.Icon -> Element msg
@@ -461,41 +467,51 @@ viewMarkdown scale alwaysTaskList contents checkboxStatus =
                 [ text err ]
 
 
-viewDeleteButton : Bool -> Element Msg
-viewDeleteButton toDelete =
+{-| "Avbryt" takes the place of "Radera", so that a double tap doesn't delete the recipe
+-}
+viewButtons : Deletion -> Element Msg
+viewButtons deletion =
     let
-        btn content msg =
+        button color icon label onPress =
             Input.button
-                [ Background.color Palette.pictorialCarmine
+                [ Background.color color
                 , Border.rounded 3
                 , padding 10
                 , Font.color Palette.white
                 , Element.mouseOver [ Border.glow Palette.lightGrey 3 ]
-                , Events.onLoseFocus BlurredDelete
                 ]
-                { onPress = Just msg
-                , label = content
+                { onPress = onPress
+                , label = row [ spacing 10 ] [ wrapIcon icon, text label ]
                 }
+
+        editButton =
+            button (Element.rgb255 247 146 86) FeatherIcons.edit "Ändra" (Just ClickedEdit)
+
+        redButton =
+            button Palette.pictorialCarmine
+
+        buttons =
+            wrappedRow [ spacing 20 ]
     in
-    if not toDelete then
-        btn (row [ spacing 10 ] [ wrapIcon FeatherIcons.trash, text "Radera" ]) ClickedDelete
+    case deletion of
+        NotDeleting ->
+            buttons [ editButton, redButton FeatherIcons.trash "Radera" (Just ClickedDelete) ]
 
-    else
-        btn (row [ spacing 10 ] [ wrapIcon FeatherIcons.alertTriangle, text "Är du säker?" ]) ClickedConfirmedDelete
+        AskingToDelete ->
+            buttons
+                [ editButton
+                , button Palette.grey FeatherIcons.x "Avbryt" (Just ClickedCancelDelete)
+                , redButton FeatherIcons.alertTriangle "Radera för gott" (Just ClickedConfirmedDelete)
+                ]
 
+        Deleting ->
+            buttons [ editButton, redButton FeatherIcons.loader "Raderar..." Nothing ]
 
-viewEditButton : Element Msg
-viewEditButton =
-    Input.button
-        [ Background.color (Element.rgb255 247 146 86)
-        , Border.rounded 3
-        , padding 10
-        , Font.color Palette.white
-        , Element.mouseOver [ Border.glow Palette.lightGrey 3 ]
-        ]
-        { onPress = Just ClickedEdit
-        , label = row [ spacing 10 ] [ wrapIcon FeatherIcons.edit, text "Ändra" ]
-        }
+        DeletionFailed error ->
+            column [ width fill, spacing 20 ]
+                [ buttons [ editButton, redButton FeatherIcons.trash "Radera" (Just ClickedDelete) ]
+                , Api.viewServerError "Receptet är inte raderat" error
+                ]
 
 
 
@@ -505,9 +521,10 @@ viewEditButton =
 type Msg
     = LoadedRecipe (Result Api.ServerError (Recipe Full))
     | ClickedCheckbox Int Bool
+    | ClickedTryAgain
     | ClickedDelete
     | ClickedConfirmedDelete
-    | BlurredDelete
+    | ClickedCancelDelete
     | ClickedEdit
     | ClickedAddToShoppingList
     | ExportedToShoppingList (Result Api.ServerError String)
@@ -548,24 +565,22 @@ update msg model =
         ClickedCheckbox idx checked ->
             ( { model | checkboxStatus = Dict.update idx (\_ -> Just checked) model.checkboxStatus }, Cmd.none )
 
-        ClickedDelete ->
-            case model.recipe of
-                Loaded _ ->
-                    ( { model | toDelete = True }, Cmd.none )
+        ClickedTryAgain ->
+            ( { model | recipe = Loading }, Recipe.fetch model.slug LoadedRecipe )
 
-                _ ->
-                    ( model, Cmd.none )
+        ClickedDelete ->
+            ( { model | deletion = AskingToDelete }, Cmd.none )
 
         ClickedConfirmedDelete ->
             case model.recipe of
                 Loaded recipe ->
-                    ( { model | toDelete = False }, Recipe.delete (Recipe.slug recipe) Deleted )
+                    ( { model | deletion = Deleting }, Recipe.delete (Recipe.slug recipe) Deleted )
 
                 _ ->
                     ( model, Cmd.none )
 
-        BlurredDelete ->
-            ( { model | toDelete = False }, Cmd.none )
+        ClickedCancelDelete ->
+            ( { model | deletion = NotDeleting }, Cmd.none )
 
         ClickedEdit ->
             case model.recipe of
@@ -621,7 +636,7 @@ update msg model =
             )
 
         Deleted (Err error) ->
-            ( { model | recipe = Failed error }, Cmd.none )
+            ( { model | deletion = DeletionFailed error }, Cmd.none )
 
         SetViewport ->
             ( model, Cmd.none )
