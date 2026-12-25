@@ -20,7 +20,8 @@ buildLuarocksPackage {
 
   src = fetchgit {
     url = "https://github.com/libvips/lua-vips.git";
-    sha256 = "sha256-qqNsJfWPzLT0Mm+3mfUNk4NbTS/OBRho/keDfGB6vcU=";
+    rev = "v1.1-11";
+    sha256 = "sha256-Io+H8DNODX8zg0WppJyqLyj3/DSb1Y8SLa74NG/urpM=";
   };
 
   externalDeps = [ vips ];

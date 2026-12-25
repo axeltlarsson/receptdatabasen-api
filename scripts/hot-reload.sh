@@ -1,4 +1,4 @@
-#!/bin/env bash
+#!/usr/bin/env bash
 # Watch openresty and db source directories for changes using `fswatch` and hot reload configuration
 echo -e "\e[1;34m[Openresty]\e[0m Watching source files in 'openresty/' for changes..."
 echo -e "\e[1;32m[Database]\e[0m Watching source files in 'db/' for changes..."
