@@ -1,4 +1,4 @@
-module Page.Recipe.Markdown exposing (linesToList, onlyListAndHeading, parsingErrors, renderWithMapping, renderWithTaskList)
+module Page.Recipe.Markdown exposing (linesToList, onlyListAndHeading, parsingErrors, renderWithMapping, renderWithTaskList, withoutIndentation)
 
 import Dict exposing (Dict)
 import Element
@@ -39,7 +39,14 @@ import Url
 -}
 renderWithTaskList : String -> Dict Int Bool -> (Int -> Bool -> msg) -> Result String (List (Element msg))
 renderWithTaskList =
-    renderMarkdown True
+    withoutIndentation >> renderMarkdown True
+
+
+{-| Markdown takes indented text for code, which isn't shown
+-}
+withoutIndentation : String -> String
+withoutIndentation =
+    String.lines >> List.map String.trimLeft >> String.join "\n"
 
 
 {-| render after first applying a mapping function over the list items in the markdown
