@@ -205,7 +205,7 @@ viewRecipe listanExportStatus toDelete recipe checkboxStatus scaledPortions devi
         , lazy2 column
             [ width fill, padding <| paddingPx device, spacing 40 ]
             [ responsiveLayout
-                [ lazy2 viewInstructions instructions checkboxStatus
+                [ lazy4 viewInstructions instructions checkboxStatus (scaledPortions /= portions) portions
                 , lazy4 viewIngredients ingredients scaledPortions portions listanExportStatus
                 ]
             , row [ spacing 20 ]
@@ -325,10 +325,15 @@ viewDescription description =
         |> Maybe.withDefault Element.none
 
 
-viewInstructions : String -> Dict Int Bool -> Element Msg
-viewInstructions instructions checkboxStatus =
+viewInstructions : String -> Dict Int Bool -> Bool -> Int -> Element Msg
+viewInstructions instructions checkboxStatus isScaled portions =
     column [ alignTop, alignLeft, width fill, Font.color Palette.nearBlack ]
         [ el [ Font.size Palette.xLarge ] (text "Gör så här")
+        , if isScaled then
+            paragraph [ Font.light, paddingEach { edges | top = 20 } ] [ text ("Stegen är skrivna för " ++ portionsText portions ++ ".") ]
+
+          else
+            Element.none
         , el [ paddingXY 0 20 ] (paragraph [] [ viewMarkdown 1 True instructions checkboxStatus ])
         ]
 
@@ -416,30 +421,23 @@ viewPortions scaledPortions portions =
 
             else
                 []
-
-        portionString =
-            if scaledPortions > 1 then
-                " portioner"
-
-            else
-                " portion"
     in
     row [ paddingEach { edges | top = 10, bottom = 10 }, spacing 10 ]
         [ decrementButton
         , row [ Events.onClick ResetPortions, Element.pointer, Element.centerX, width (Element.px 115) ]
-            [ el (List.append [ Element.centerX ] scaledAttrs) <| text (String.fromInt scaledPortions ++ portionString)
+            [ el (List.append [ Element.centerX ] scaledAttrs) <| text (portionsText scaledPortions)
             ]
         , incrementButton
         ]
 
 
-portionsScaler : Float -> String -> String
-portionsScaler scale str =
-    str
-        |> Ingredient.fromString
-        |> Result.map (Ingredient.scale scale)
-        |> Result.map Ingredient.toString
-        |> Result.withDefault str
+portionsText : Int -> String
+portionsText portions =
+    if portions > 1 then
+        String.fromInt portions ++ " portioner"
+
+    else
+        String.fromInt portions ++ " portion"
 
 
 viewMarkdown : Float -> Bool -> String -> Dict Int Bool -> Element Msg
@@ -450,7 +448,7 @@ viewMarkdown scale alwaysTaskList contents checkboxStatus =
                 Markdown.renderWithTaskList contents checkboxStatus ClickedCheckbox
 
             else
-                Markdown.renderWithMapping contents (portionsScaler scale) ClickedCheckbox
+                Markdown.renderWithMapping contents (Ingredient.scale scale) ClickedCheckbox
     in
     case rendered of
         Ok md ->
