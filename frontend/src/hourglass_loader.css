@@ -1,7 +1,7 @@
 #hourglass-loader {
   --duration: 3s;
   --colour: #111;
-  --delay: 2s;
+  --delay: 0.5s;
 
   animation: hourglass-loader var(--duration) var(--delay) cubic-bezier(.8,0,.2,1) infinite;
   height: 40px;
