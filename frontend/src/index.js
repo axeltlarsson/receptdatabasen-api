@@ -255,6 +255,7 @@ class EasyMDEditor extends HTMLElement {
     const textArea = document.createElement('textarea');
     textArea.value = this.getAttribute('initialValue');
     textArea.placeholder = this.getAttribute('placeholder');
+    textArea.setAttribute('aria-label', this.getAttribute('label'));
     textArea.addEventListener('input', () => send('change', textArea.value));
     textArea.addEventListener('blur', () => send('blur'));
     this.appendChild(textArea);
@@ -334,6 +335,7 @@ class EasyMDEditor extends HTMLElement {
       promptURLs: true,
     });
 
+    easyMDE.codemirror.getInputField().setAttribute('aria-label', this.getAttribute('label'));
     // so that Tab goes on to the next field
     easyMDE.codemirror.addKeyMap({ Tab: false, 'Shift-Tab': false });
     easyMDE.codemirror.on('change', () => send('change', easyMDE.value()));

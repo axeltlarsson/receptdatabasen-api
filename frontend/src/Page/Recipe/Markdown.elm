@@ -4,7 +4,6 @@ import Dict exposing (Dict)
 import Element
     exposing
         ( Element
-        , alignLeft
         , alignRight
         , alignTop
         , column
@@ -22,7 +21,6 @@ import Element
         )
 import Element.Background as Background
 import Element.Border as Border
-import Element.Events as Events
 import Element.Font as Font
 import Element.Input as Input
 import Element.Region as Region
@@ -342,7 +340,9 @@ heading { level, children } =
                     Palette.normal
             )
         , Font.regular
-        , Region.heading (Block.headingLevelToInt level)
+
+        -- the recipe's title is level 1
+        , Region.heading (Block.headingLevelToInt level + 1)
         , paddingEach { edges | bottom = 15, top = 15 }
         ]
         children
@@ -352,11 +352,11 @@ unorderedList : Int -> Dict Int Bool -> (Int -> Bool -> msg) -> List (ListItem (
 unorderedList indexOffset checkboxStatus clickedCheckbox items =
     let
         circleIcon =
-            el []
+            el [ alignTop ]
                 (FeatherIcons.circle |> FeatherIcons.toHtml [] |> Element.html)
 
         checkIcon =
-            el []
+            el [ alignTop ]
                 (FeatherIcons.check |> FeatherIcons.toHtml [] |> Element.html)
 
         bullet children =
@@ -370,31 +370,28 @@ unorderedList indexOffset checkboxStatus clickedCheckbox items =
                 checked =
                     Dict.get idx checkboxStatus |> Maybe.withDefault checkedFromStart
             in
-            row [ width fill, spacingXY 25 0 ]
-                [ Input.checkbox
-                    [ alignLeft, alignTop, width (Element.px 15) ]
-                    { onChange = clickedCheckbox idx
-                    , icon =
-                        \x ->
-                            if x then
-                                checkIcon
+            Input.checkbox
+                [ width fill, spacing 16 ]
+                { onChange = clickedCheckbox idx
+                , icon =
+                    \x ->
+                        if x then
+                            checkIcon
 
-                            else
-                                circleIcon
-                    , checked = checked
-                    , label = Input.labelHidden "checkbox"
-                    }
-                , row
-                    [ width fill
-                    , alignTop
-                    , if checked then
-                        Font.color Palette.lightGrey
+                        else
+                            circleIcon
+                , checked = checked
+                , label =
+                    Input.labelRight
+                        [ width fill
+                        , if checked then
+                            Font.color Palette.lightGrey
 
-                      else
-                        Font.color Palette.nearBlack
-                    ]
-                    [ paragraph [ Element.pointer, Events.onClick (clickedCheckbox idx (not checked)) ] children ]
-                ]
+                          else
+                            Font.color Palette.nearBlack
+                        ]
+                        (paragraph [] children)
+                }
     in
     column [ spacing 15, width fill ]
         (items

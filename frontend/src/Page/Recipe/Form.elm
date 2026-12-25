@@ -176,10 +176,10 @@ viewForm form =
         , viewImagesInput form.images form.tooManyFilesError
         , viewDescriptionInput form.descriptionValidationActive form.description
         , viewPortionsInput form.portions
-        , el [ Font.size Palette.xLarge, Font.semiBold ] (text "Instruktioner")
+        , el [ Region.heading 2, Font.size Palette.xLarge, Font.semiBold ] (text "Instruktioner")
         , viewInstructionsEditor form.instructionsValidationActive form.instructions
         , viewValidationError form.instructionsValidationActive form.instructions instructionsValidator
-        , el [ Font.size Palette.xLarge, Font.semiBold ] (text "Ingredienser")
+        , el [ Region.heading 2, Font.size Palette.xLarge, Font.semiBold ] (text "Ingredienser")
         , viewIngredientsEditor form.ingredientsValidationActive form.ingredients
         , viewValidationError form.ingredientsValidationActive form.ingredients ingredientsValidator
         , viewTagsInput form.tagValidationActive form.newTagInput form.tags
@@ -465,6 +465,7 @@ viewInstructionsEditor validationActive instructions =
         (Element.html
             (Html.node "easy-mde"
                 [ Html.Attributes.id "instructions-editor"
+                , Html.Attributes.attribute "label" "Instruktioner"
                 , Html.Attributes.attribute "placeholder" "Fyll i instruktioner..."
                 , Html.Attributes.attribute "options" options
                 , Html.Attributes.attribute "initialValue" instructions
@@ -490,6 +491,7 @@ viewIngredientsEditor validationActive ingredients =
         (Element.html
             (Html.node "easy-mde"
                 [ Html.Attributes.id "ingredients-editor"
+                , Html.Attributes.attribute "label" "Ingredienser"
                 , Html.Attributes.attribute "placeholder" "Fyll i en lista av ingredienser..."
                 , Html.Attributes.attribute "options" options
                 , Html.Attributes.attribute "initialValue" ingredients
@@ -511,7 +513,7 @@ viewTagsInput validationActive newTag tags =
                 { onChange = NewTagInputChanged
                 , text = newTag
                 , placeholder = Just (Input.placeholder [] (text "Ny tagg"))
-                , label = Input.labelHidden "Taggar"
+                , label = Input.labelHidden "Ny tagg"
                 }
             , Input.button
                 [ Background.color Palette.green
@@ -519,6 +521,7 @@ viewTagsInput validationActive newTag tags =
                 , height fill
                 , Border.rounded 2
                 , Font.color Palette.white
+                , Region.description "Lägg till taggen"
                 ]
                 { onPress = Just NewTagEntered, label = plusIcon }
             ]
