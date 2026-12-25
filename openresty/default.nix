@@ -24,7 +24,8 @@ pkgs.stdenv.mkDerivation {
     pkgs.openresty
     pkgs.cacert
     pkgs.makeWrapper
-  ] ++ openresty-deps;
+  ]
+  ++ openresty-deps;
 
   phases = [
     "installPhase"
@@ -42,12 +43,7 @@ pkgs.stdenv.mkDerivation {
     mkdir -p $out/lua
     cp -r $src/lua/* $out/lua
 
-    # vendor 3:rd party deps for openresty
-    # the 3:rd party lua deps in buildinputs are not immediately available to openresty
-    # e.g. they are put in /nix/store/pc74phsphpjrqy0cia0nkcg7r6s7nz0h-luajit2.1-lua-vips-1.1-11/
-    # which is not by default included in LUA_PATH
-    # let's vendor them and in the wrapper script set LUA_PATH to include them
-    # (we could skip the vendoring step here and just point LUA_PATH to the buildinputs directly, but this is cleaner)
+    # where lua_package_path in nginx.conf finds them
     mkdir -p $out/lua/vendor
     ${lib.concatMapStringsSep "\n" (dep: ''
       cp -r ${dep}/share/lua/5.1/* $out/lua/vendor
@@ -67,30 +63,32 @@ pkgs.stdenv.mkDerivation {
 
   fixupPhase = ''
     substituteInPlace "$out/nginx/nginx.conf" \
-      --replace-fail "/etc/ssl/certs/ca-certificates.crt" "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt"
+      --replace-fail "/etc/ssl/certs/ca-certificates.crt" "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt" \
+      --replace-fail "access_log /dev/stdout" "access_log syslog:server=unix:/dev/log,nohostname"
   '';
 
   # A final wrapper script in $out/bin to run openresty for this app
   postInstall = ''
     mkdir -p $out/bin
 
-    # Create a simple script that will be wrapped
+    # nginx writes temporary files next to the site, so that can't be in the store
     cat > $out/bin/.openresty-receptdb-unwrapped <<EOF
-    #!/usr/bin/env bash
+    #!${pkgs.runtimeShell}
     set -euo pipefail
+    cd "\''${RUNTIME_DIRECTORY:-\$(mktemp -d)}"
+    ln -sfn $out/html $out/lua .
     exec ${pkgs.openresty}/bin/openresty \
-      -p $out \
+      -p "\$PWD" \
       -c $out/nginx/nginx.conf \
-      -e /dev/stderr \
-      -g "daemon off; error_log /dev/stderr debug; pid /tmp/nginx.pid;"
+      -e stderr \
+      -g "daemon off; error_log stderr info; pid nginx.pid;"
     EOF
     chmod +x $out/bin/.openresty-receptdb-unwrapped
 
     # Use makeWrapper to create the final wrapper with all environment variables
     makeWrapper $out/bin/.openresty-receptdb-unwrapped $out/bin/openresty-receptdb \
       --set SSL_CERT_FILE "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt" \
-      --set LUA_SSL_TRUSTED_CERT "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt" \
-      --prefix LUA_PATH "$out/lua/vendor/?.lua;$out/lua/vendor/?/init.lua;"
+      --set LUA_SSL_TRUSTED_CERT "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt"
   '';
 
   allowSubstitutes = true;

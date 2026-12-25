@@ -1,152 +1,160 @@
+# The whole app on one machine: Postgres, PostgREST and openresty, which also serves the frontend
 {
   config,
   lib,
   pkgs,
-  openresty-receptdb,
-  postgrest,
-  postgresql,
   ...
 }:
 let
-
   cfg = config.services.receptdatabasen;
-  minLengthString =
-    minLength: lib.types.addCheck lib.types.str (s: lib.strings.stringLength s >= minLength);
+  user = "receptdatabasen";
+  stateDir = "/var/lib/${user}";
+  host = lib.last (lib.splitString "://" cfg.url);
 
+  hardening = {
+    User = user;
+    EnvironmentFile = cfg.environmentFile;
+    Restart = "on-failure";
+    CapabilityBoundingSet = "";
+    LockPersonality = true;
+    NoNewPrivileges = true;
+    PrivateDevices = true;
+    PrivateTmp = true;
+    ProtectControlGroups = true;
+    ProtectHome = true;
+    ProtectKernelModules = true;
+    ProtectKernelTunables = true;
+    ProtectSystem = "strict";
+    RestrictAddressFamilies = [
+      "AF_UNIX"
+      "AF_INET"
+    ];
+    RestrictNamespaces = true;
+    RestrictSUIDSGID = true;
+    SystemCallArchitectures = "native";
+  };
 in
 {
   options.services.receptdatabasen = {
-    enable = lib.mkEnableOption "Receptdatabasen service";
+    enable = lib.mkEnableOption "Receptdatabasen, on port 8081";
 
-    port = lib.mkOption {
-      type = lib.types.port;
-      default = 8080;
-      description = ''
-        The internal port to run Receptdatabasen on
-      '';
+    package = lib.mkOption {
+      type = lib.types.package;
+      description = "openresty with the app's configuration and frontend.";
     };
 
-    domain = lib.mkOption {
+    url = lib.mkOption {
+      type = lib.types.str;
+      example = "https://recept.example.com";
+      description = "Where people find the app. Passkeys only work there.";
+    };
+
+    listanUrl = lib.mkOption {
       type = lib.types.str;
       default = "";
-      example = "recept.axellarsson.nu";
-      description = ''
-        A domain to run Receptdatabasen on
-        If set, the Caddy service will be configured to serve Receptdatabasen on this domain
-      '';
+      example = "http://127.0.0.1:9000/api";
+      description = "The API of the shopping list app.";
     };
 
-    openFirewall = lib.mkOption {
-      type = lib.types.bool;
-      default = true;
-      description = ''
-        Whether to open the firewall for Receptdatabasen at port 80 and 443
-        This only has an effect if the domain option is set
-      '';
+    environmentFile = lib.mkOption {
+      type = lib.types.path;
+      description = "Sets JWT_SECRET, COOKIE_SESSION_SECRET, IMAGE_SERVER_SECRET and LISTAN_JWT_SECRET.";
     };
-
-    superuserPassword = lib.mkOption {
-      type = minLengthString 8;
-      default = "superpassword";
-      description = ''
-        The password for the database `superuser` role
-
-        Tip: use `< /dev/urandom tr -dc 'A-Za-z0-9' | head -c 32` to generate a random secret
-      '';
-    };
-
-    dbPassword = lib.mkOption {
-      type = minLengthString 8;
-      default = "password";
-      description = ''
-        The password for the database user `authenticator`
-
-        Tip: use `< /dev/urandom tr -dc 'A-Za-z0-9' | head -c 32` to generate a random secret
-      '';
-    };
-
-    jwtSecret = lib.mkOption {
-      type = minLengthString 32;
-      example = "b6tWWsskVX6Id7LbqKWy6eHAiVumExzR";
-      description = ''
-        The secret to use for JWT tokens
-        Must be at least 32 characters long!
-
-        Tip: use `< /dev/urandom tr -dc 'A-Za-z0-9' | head -c 32` to generate a random secret
-      '';
-    };
-
-    cookieSessionSecret = lib.mkOption {
-      type = minLengthString 32;
-      example = "fQGUNzfLgA6l5wMazvRcDJ2IuauIMSiR";
-      description = ''
-        The secret to use for cookie sessions
-        Must be at least 32 characters long!
-
-        Tip: use `< /dev/urandom tr -dc 'A-Za-z0-9' | head -c 32` to generate a random secret
-      '';
-    };
-
-    imageServerSecret = lib.mkOption {
-      type = minLengthString 32;
-      example = "fQGUNzfLgA6l5wMazvRcDJ2IuauIMSiR";
-      description = ''
-        The secret to use for the image server
-        Must be at least 32 characters long!
-
-        Tip: use `< /dev/urandom tr -dc 'A-Za-z0-9' | head -c 32` to generate a random secret
-      '';
-    };
-
   };
 
   config = lib.mkIf cfg.enable {
-    systemd.services.receptdatabasen = {
-      description = "Receptdatabasen";
-      wantedBy = [ "multi-user.target" ];
-      environment =
-        let
-          rp_id = if cfg.domain != "" then cfg.domain else "localhost";
-          origin =
-            if cfg.domain != "" then "https://" + cfg.domain else "http://localhost:${toString cfg.port}";
-        in
-        {
-          SUPER_USER = "superuser";
-          SUPER_USER_PASSWORD = cfg.superuserPassword;
-          DB_PASS = cfg.dbPassword;
-          JWT_SECRET = cfg.jwtSecret;
-          RP_ID = "'${rp_id}'";
-          ORIGIN = "'${origin}'";
+    users.users.${user} = {
+      isSystemUser = true;
+      group = user;
+    };
+    users.groups.${user} = { };
 
-          COOKIE_SESSION_SECRET = cfg.cookieSessionSecret;
-          IMAGE_SERVER_SECRET = cfg.imageServerSecret;
-          OPENRESTY_PORT = toString cfg.port;
-        };
-      serviceConfig = {
-        Type = "simple";
-        User = "root";
-        Restart = "on-failure";
-        ExecStart = ''
-          ${lib.getExe openresty-receptdb}
-        '';
-        ExecStop = ''
-          ${lib.getExe openresty-receptdb}
-        '';
-      };
+    services.postgresql = {
+      enable = true;
+      package = pkgs.postgresql_19;
+      extensions = ps: [ (ps.plpython3.withPackages (py: [ py.webauthn ])) ];
+      ensureDatabases = [ "app" ];
+      # PostgREST logs in as the role authenticator, without a password
+      identMap = "${user} ${user} authenticator";
+      authentication = "local app authenticator peer map=${user}";
     };
 
-    # Reverse proxy setup using caddy
-    networking.firewall.allowedTCPPorts = lib.mkIf (cfg.domain != "" && cfg.openFirewall) [
-      80
-      443
-    ];
+    systemd.services = {
+      receptdatabasen-db = {
+        description = "Create or migrate the recipe database";
+        requires = [ "postgresql.target" ];
+        after = [ "postgresql.target" ];
+        path = [
+          config.services.postgresql.finalPackage
+          pkgs.sqitchPg
+        ];
+        environment = {
+          DB_DIR = ../db/src;
+          DB_USER = "authenticator";
+          DB_ANON_ROLE = "anonymous";
+          JWT_LIFETIME = "604860";
+          RP_ID = "'${host}'";
+          ORIGIN = "'${cfg.url}'";
+          DISABLE_USER_VERIFICATION = "0";
+          PGHOST = "/run/postgresql";
+          SQITCH_FULLNAME = "Receptdatabasen";
+          SQITCH_EMAIL = "receptdatabasen@localhost";
+          TZ = "UTC";
+        };
+        script = ''
+          missing() { [ "$(psql app -XAtc "select to_regnamespace('$1') is null")" = t ]; }
+          migrate() { sqitch deploy "$@" --target db:pg:app --chdir ${../db}/migrations; }
+          if missing api; then psql app -f "$DB_DIR/init.sql"; fi
+          # a new database already has what the migrations do
+          if missing sqitch; then migrate --log-only; fi
+          migrate
+        '';
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+          User = "postgres";
+          EnvironmentFile = cfg.environmentFile;
+        };
+      };
 
-    services.caddy = lib.mkIf (cfg.domain != "") {
-      enable = true;
+      receptdatabasen-rest = {
+        description = "Recipe API";
+        requires = [ "receptdatabasen-db.service" ];
+        after = [ "receptdatabasen-db.service" ];
+        environment = {
+          PGRST_DB_URI = "postgresql://authenticator@/app?host=/run/postgresql";
+          PGRST_DB_SCHEMAS = "api";
+          PGRST_DB_ANON_ROLE = "anonymous";
+          PGRST_DB_MAX_ROWS = "5000";
+          PGRST_SERVER_HOST = "127.0.0.1";
+          PGRST_SERVER_PORT = "3000";
+        };
+        script = "PGRST_JWT_SECRET=$JWT_SECRET exec ${lib.getExe pkgs.postgrest}";
+        serviceConfig = hardening;
+      };
 
-      virtualHosts."${cfg.domain}".extraConfig = ''
-        reverse_proxy localhost:${toString cfg.port}
-      '';
+      receptdatabasen = {
+        description = "Receptdatabasen";
+        wantedBy = [ "multi-user.target" ];
+        requires = [ "receptdatabasen-rest.service" ];
+        after = [ "receptdatabasen-rest.service" ];
+        environment = {
+          POSTGREST_HOST = "127.0.0.1";
+          POSTGREST_PORT = "3000";
+          COOKIE_SESSION_LIFETIME = "604800";
+          FILE_UPLOAD_PATH = stateDir;
+          LISTAN_API_URL = cfg.listanUrl;
+          SITE_BASE_URL = cfg.url;
+        };
+        serviceConfig = hardening // {
+          ExecStart = lib.getExe cfg.package;
+          RuntimeDirectory = user;
+          StateDirectory = [
+            user
+            "${user}/cache"
+          ];
+        };
+      };
     };
   };
 }
