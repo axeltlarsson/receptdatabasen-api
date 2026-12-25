@@ -1,8 +1,8 @@
 import base64
+import copy
 import json
 from base64 import urlsafe_b64encode
 
-import copy
 import pytest
 import requests
 from soft_webauthn import SoftWebauthnDevice
