@@ -391,7 +391,7 @@ viewImagesInput imagesDict tooManyError =
                             , Font.regular
                             , Events.onClick DismissTooManyFilesError
                             , Element.pointer
-                            , Html.Attributes.title "Klicka för att avärda" |> Element.htmlAttribute
+                            , Html.Attributes.title "Klicka för att avfärda" |> Element.htmlAttribute
                             ]
                             (text "Max 5 bilder får lov att laddas upp! 🚨")
 
@@ -1010,7 +1010,7 @@ titleValidator =
             (String.Verify.notBlank "Fyll i titeln på receptet 🙏")
         |> Verify.compose
             (String.Verify.minLength 3 "Titeln måste vara minst 3 tecken lång 👮\u{200D}♀️")
-        |> Verify.compose (String.Verify.maxLength 100 "Titlen får max innehålla 100 tecken 🚫")
+        |> Verify.compose (String.Verify.maxLength 100 "Titeln får innehålla max 100 tecken 🚫")
 
 
 descriptionValidator : Verify.Validator String String String
@@ -1025,7 +1025,7 @@ ingredientsMarkdownValidator input =
         Ok input
 
     else
-        Verify.fail "Skriv ingrediensera i en eller flera listor, eventuellt med rubriker emellan ❤️" input
+        Verify.fail "Skriv ingredienserna i en eller flera listor, eventuellt med rubriker emellan ❤️" input
 
 
 instructionsMarkdownValidator : Verify.Validator String String String

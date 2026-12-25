@@ -176,7 +176,7 @@ viewPasswordInput invalidCredentials active password =
                 Verify.fail "Fel användarnamn och/eller lösenord"
 
             else
-                userNameValidator
+                passwordValidator
 
         lockIcon =
             el [ paddingEach { left = 0, right = 10, top = 0, bottom = 0 } ]
@@ -239,7 +239,7 @@ viewPasskeyAuthErrors passkeyAuth =
                     column [ spacing 10, Font.family [ Font.typeface "Courier New", Font.monospace ] ]
                         [ row [ Font.heavy ]
                             [ alertIcon
-                            , el [ Font.color Palette.red ] (text "Kunde ej loggga in!")
+                            , el [ Font.color Palette.red ] (text "Kunde ej logga in!")
                             ]
                         , text "Har du valt rätt passkey?"
                         ]
@@ -341,7 +341,7 @@ update msg ({ session, status } as model) =
                     ( model, Passkey.sendGetPasskeyConditionalMsg options )
 
                 LoadedAuthenticationBegin (Err err) ->
-                    ( { model | passkeyAuthentication = AuthBeginFailed err }, Passkey.passkeyAuthenticationBegin Nothing LoadedAuthenticationBegin )
+                    ( { model | passkeyAuthentication = AuthBeginFailed err }, Cmd.none )
 
                 LoadedAuthenticationComplete (Ok response) ->
                     let
