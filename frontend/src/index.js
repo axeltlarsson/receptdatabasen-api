@@ -1,6 +1,7 @@
 import './main.css';
 import './hourglass_loader.css';
 import './fonts.css';
+import './keep-awake';
 import { Elm } from './elm-bridge';
 
 const flags = { width: window.innerWidth, height: window.innerHeight };

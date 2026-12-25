@@ -31,6 +31,7 @@ import Element.Input as Input
 import Element.Lazy exposing (lazy2, lazy4, lazy5)
 import Element.Region as Region
 import FeatherIcons
+import Html
 import Html.Attributes
 import Json.Decode as Decode
 import Json.Encode as Encode
@@ -339,6 +340,7 @@ viewInstructions : String -> Dict Int Bool -> Bool -> Int -> Element Msg
 viewInstructions instructions checkboxStatus isScaled portions =
     column [ alignTop, alignLeft, width fill, spacing 20, Font.color Palette.nearBlack ]
         [ el [ Region.heading 2, Font.size Palette.xLarge ] (text "Gör så här")
+        , el [ Font.light ] (Element.html (Html.node "keep-awake" [] []))
         , if isScaled then
             paragraph [ Font.light ] [ text ("Stegen är skrivna för " ++ portionsText portions ++ ".") ]
 
