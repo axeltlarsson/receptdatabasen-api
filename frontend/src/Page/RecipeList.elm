@@ -26,6 +26,7 @@ import Element.Input as Input
 import Element.Lazy exposing (lazy, lazy2)
 import Element.Region as Region
 import FeatherIcons
+import Html
 import Html.Attributes
 import Loading
 import Palette
@@ -198,17 +199,22 @@ viewPreview recipe =
 viewHeader : String -> Maybe String -> Element Msg
 viewHeader title imageUrl =
     let
-        background =
-            imageUrl
-                |> Maybe.map Background.image
-                |> Maybe.withDefault (Background.color Palette.white)
+        photo url =
+            Element.html <|
+                Html.img
+                    -- loading before src, or Safari fetches every photo at once
+                    [ Html.Attributes.attribute "loading" "lazy"
+                    , Html.Attributes.src url
+                    , Html.Attributes.alt ""
+                    , Html.Attributes.attribute "style" "width: 100%; height: 100%; object-fit: cover; border-radius: 2px"
+                    ]
+                    []
     in
     column [ width fill, height fill, Border.rounded 2 ]
         [ Element.el
             [ width fill
             , height fill
-            , Border.rounded 2
-            , background
+            , Element.behindContent (imageUrl |> Maybe.map photo |> Maybe.withDefault Element.none)
             ]
             (el
                 [ Element.behindContent <|
