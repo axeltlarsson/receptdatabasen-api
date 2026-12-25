@@ -110,7 +110,16 @@ view model =
                     ]
                 )
     in
-    { title = "Skapa nytt recept"
+    { title =
+        case model.status of
+            EditingNew _ _ ->
+                "Nytt recept"
+
+            Creating _ ->
+                "Nytt recept"
+
+            _ ->
+                "Ändra recept"
     , stickyContent = Element.none
     , content =
         case model.status of
